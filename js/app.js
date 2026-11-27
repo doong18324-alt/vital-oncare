@@ -528,7 +528,9 @@ function settingsView() {
       <label class="row" style="margin-bottom:8px"><input type="checkbox" id="gp" ${sync.get().photos ? 'checked' : ''}> <span>사진도 구글 드라이브로 전송</span></label>
       <div class="muted" id="gs" style="margin:8px 0">대기 ${sync.pending()}건 · 마지막 전송 ${sync.get().last ? fmtDate(sync.get().last, true) : '-'}${sync.get().lastError ? ' · 오류: ' + esc(sync.get().lastError) : ''}</div>
       <div class="row"><button class="btn ghost" id="gsave">저장</button><button class="btn ghost" id="gtest">연결 테스트</button></div>
-      <div class="row" style="margin-top:8px"><button class="btn line" id="gnow">지금 보내기</button><button class="btn line" id="gall">전체 다시 보내기</button></div></div>
+      <div class="row" style="margin-top:8px"><button class="btn line" id="gnow">지금 보내기</button><button class="btn line" id="gall">전체 다시 보내기</button></div>
+      <button class="btn ghost block" id="glink" style="margin-top:8px">다른 휴대폰용 연결 링크 복사</button>
+      <p class="muted" style="margin-top:6px;font-size:13px">이 링크를 학생·다른 기기에서 한 번 열면 입력 없이 같은 시트로 연결됩니다. 링크에는 토큰이 들어 있으니 단체방 등 공개된 곳에 올리지 마세요.</p></div></div>
     <h2 style="margin-top:22px">평가자 정보</h2>
     <div class="card" style="margin-top:14px">
       <label class="field"><span>평가자 이름</span><input class="input" id="as" value="${esc(st.assessor)}"></label>
@@ -547,6 +549,7 @@ function settingsView() {
   const gstat = () => { const g = sync.get(); $('#gs').textContent = `대기 ${sync.pending()}건 · 마지막 전송 ${g.last ? fmtDate(g.last, true) : '-'}${g.lastError ? ' · 오류: ' + g.lastError : ''}`; };
   $('#gsave').onclick = () => { gsave(); toast('연동 설정을 저장했습니다'); gstat(); };
   $('#gtest').onclick = async () => { gsave(); try { const j = await testSync(sync.get().url, sync.get().token); toast(j.ok ? '연결 성공: ' + (j.sheet || '시트') : '연결 실패: ' + (j.error || '')); } catch (e) { toast('연결 실패: URL·배포 권한(모든 사용자)을 확인하세요'); } };
+  $('#glink').onclick = () => { gsave(); const g = sync.get(); if (!g.url) return toast('URL을 먼저 넣으세요'); const c = btoa(unescape(encodeURIComponent(JSON.stringify({ u: g.url, t: g.token })))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); copy(location.origin + location.pathname + '#/connect/' + c); };
   $('#gnow').onclick = async () => { gsave(); const r = await flush(); toast(`${r.sent}건 전송`); gstat(); };
   $('#gall').onclick = async () => { gsave(); enqueueAll(); const r = await flush(); toast(`${r.sent}건 전송`); gstat(); };
   $('#cal').onclick = () => { localStorage.removeItem('oc.calib'); toast('보정을 초기화했습니다'); };
@@ -612,6 +615,22 @@ function learnView(id) {
 }
 const topicsFor = d => TOPICS.filter(t => t.domain === d);
 
+/* ---------- one-tap connect link: #/connect/<base64url({u,t})> ---------- */
+async function connectLink(code) {
+  try {
+    const j = JSON.parse(decodeURIComponent(escape(atob((code || '').replace(/-/g, '+').replace(/_/g, '/')))));
+    if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(j.u || '')) throw new Error('bad url');
+    sync.set({ url: j.u, token: j.t || '', auto: true, photos: true, lastError: '' });
+    enqueueAll();
+    history.replaceState(null, '', location.pathname + '#/home');
+    home();
+    toast('구글 시트에 연결했습니다. 이제 저장하면 자동으로 전송됩니다');
+    const r = await flush().catch(() => null);
+    if (r) toast(sync.get().lastError ? '전송 오류: ' + sync.get().lastError : `기존 기록 ${r.sent}건 전송`);
+    home();
+  } catch (e) { toast('연결 링크가 올바르지 않습니다'); location.hash = '#/settings'; }
+}
+
 /* ---------- router ---------- */
 function route() {
   if (cleanupFn) { try { cleanupFn(); } catch (e) {} cleanupFn = null; }
@@ -631,6 +650,7 @@ function route() {
   if (a === 'track') return trackView();
   if (a === 'report') return reportView();
   if (a === 'settings') return settingsView();
+  if (a === 'connect') return connectLink(b);
   if (a === 'learn') return b ? learnView(b) : learnList();
   if (a === 'review') return reviewView();
   if (a === 'summary') return summaryView();

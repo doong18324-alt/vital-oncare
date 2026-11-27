@@ -126,7 +126,7 @@ export function importAll(data, merge = true) {
 
 /* ---------- Google Apps Script sync ---------- */
 export const sync = {
-  get: () => ({ url: '', token: '', auto: true, photos: false, last: null, lastError: '', ...read(K.sync, {}) }),
+  get: () => ({ url: '', token: '', auto: true, photos: true, last: null, lastError: '', ...read(K.sync, {}) }),
   set: v => write(K.sync, { ...sync.get(), ...v }),
   pending: () => read(K.outbox, []).length
 };
