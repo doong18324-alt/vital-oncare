@@ -13,6 +13,18 @@ const COLS = {
 const NAMES = { subject: '대상자', result: '평가결과', plan: '맞춤계획', photo: '사진' };
 const TIME_COLS = ['time', 'createdAt', 'updatedAt', 'approvedAt', 'confirmedAt'];
 
+function setup() {
+  const props = PropertiesService.getScriptProperties();
+  let token = props.getProperty('TOKEN');
+  if (!token) {
+    token = Utilities.getUuid().replace(/-/g, '').slice(0, 24);
+    props.setProperty('TOKEN', token);
+  }
+  ['subject', 'result', 'plan', 'photo'].forEach(k => sheetFor(SpreadsheetApp.getActive(), k));
+  DriveApp.getRootFolder();
+  Logger.log('앱 설정에 넣을 TOKEN: ' + token);
+}
+
 function doGet() {
   return out({ ok: true, app: 'vital-oncare', sheet: SpreadsheetApp.getActive().getName() });
 }
