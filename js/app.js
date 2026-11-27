@@ -5,7 +5,7 @@ const CHEV = '<svg class="chev" width="8" height="14" viewBox="0 0 8 14"><path d
 const modDomain = m => m.icon || (m.id === 'intake' ? 'intake' : m.domains[0]);
 import { FORMS, runForm } from './forms.js';
 import { TOPICS, TOPIC, topicText } from './learn.js';
-import { planOf, networkSvg } from './triage.js';
+import { planOf, TRIAGE } from './triage.js';
 
 const view = $('#view');
 let cleanupFn = null;
@@ -145,17 +145,30 @@ function pathHtml(latest, ctx, compact) {
   const okAge = id => MOD[id]?.ages.includes(ctx.group);
   plan.required = plan.required.filter(okAge); plan.optional = plan.optional.filter(okAge);
   if (!latest.intake) return `<div class="card"><h3>맞춤 검사 경로</h3><p class="muted">통합 문진을 하면 응답에 맞춰 필수 검사와 선택 검사가 네트워크로 연결됩니다.</p><a class="btn primary block" href="#/run/intake" style="margin-top:8px">통합 문진 하기</a></div>`;
-  const reqDone = plan.required.filter(id => latest[id]).length, optDone = plan.optional.filter(id => latest[id]).length;
+  const reqDone = plan.required.filter(id => latest[id]).length;
   const nextReq = plan.required.find(id => !latest[id]);
-  const item = (id, req) => { const r = latest[id]; return `<a class="it" href="#/run/${id}" style="color:inherit">${domIcon(modDomain(MOD[id]), 'sm')}<div class="grow"><div class="ttl">${esc(MOD[id].title)} ${req ? '<span class="tag req">필수</span>' : '<span class="tag opt">선택</span>'} ${r ? badge(maxLevel(r.flags)) : ''}</div><div class="sub">${esc((plan.reasons[id] || []).join(' · ') || MOD[id].desc)}</div></div>${r ? '<span class="done-chk">✓</span>' : CHEV}</a>`; };
-  return `<div class="card"><div class="row" style="justify-content:space-between"><h3>맞춤 검사 경로</h3><span class="muted" style="font-size:13px">필수 ${reqDone}/${plan.required.length} · 선택 ${optDone}/${plan.optional.length}</span></div>
-    <div class="bar" style="margin:8px 0 4px"><i style="width:${plan.required.length ? reqDone / plan.required.length * 100 : 0}%"></i></div>
-    ${networkSvg(plan, MOD, latest)}
-    <div class="netlegend"><span><i class="l req"></i>필수 연결</span><span><i class="l opt"></i>선택 연결</span><span><i class="l combo"></i>조합 판단</span></div>
-    ${plan.combos?.length ? `<div class="warnbox" style="margin-top:8px">${plan.combos.map(c => esc(c.why)).join('<br>')}</div>` : ''}
-    ${nextReq ? `<a class="btn primary block" href="#/run/${nextReq}" style="margin-top:10px">다음 필수 검사: ${esc(MOD[nextReq].title)}</a>` : plan.required.length ? '<div class="infobox" style="margin-top:10px">필수 검사를 모두 마쳤습니다. 필요하면 선택 검사를 더 하고 건강지도로 넘어갑니다.</div>' : ''}</div>
-    ${compact ? '' : `<div class="sechead"><h3>필수 검사 ${plan.required.length}</h3></div><div class="card list">${plan.required.map(id => item(id, true)).join('') || '<p class="muted">없음</p>'}</div>
-    ${plan.optional.length ? `<div class="sechead"><h3>선택 검사 ${plan.optional.length}</h3><span class="muted" style="font-size:13px">시간과 상황에 따라</span></div><div class="card list">${plan.optional.map(id => item(id, false)).join('')}</div>` : ''}`}`;
+  const chip = id => `<a class="chip ${latest[id] ? 'done' : ''}" href="#/run/${id}">${latest[id] ? '✓ ' : ''}${esc(MOD[id].title)}</a>`;
+  const sources = [...new Set(plan.edges.map(e => e.from))];
+  const cardOf = src => {
+    const es = plan.edges.filter(e => e.from === src && MOD[e.to] && okAge(e.to));
+    const req = [...new Set(es.filter(e => e.kind === 'req').map(e => e.to))];
+    const opt = [...new Set(es.filter(e => e.kind !== 'req' && !req.includes(e.to)).map(e => e.to))];
+    if (!req.length && !opt.length) return '';
+    const combo = src.includes('+'), base = src === 'base';
+    const title = base ? '연령대 기본 검사' : src === 'old' ? '이전 문진 추천' : combo ? (plan.combos.find(c => c.id === src)?.why || src) : (TRIAGE.find(t => t.id === src)?.short || src);
+    const allDone = req.length && req.every(id => latest[id]);
+    return `<div class="rcard ${combo ? 'combo' : base ? 'base' : ''}">
+      <div class="rhead">${combo ? '⚠ ' : ''}<b>${esc(title)}</b>${plan.srcWhy?.[src] ? `<span class="muted" style="font-size:12.5px">${esc(plan.srcWhy[src])}</span>` : ''}${allDone ? '<span class="badge lv-ok">완료</span>' : ''}</div>
+      ${req.length ? `<div class="rrow"><span class="rlab req">${combo ? '추가' : '필수'}</span><div class="chips">${req.map(chip).join('')}</div></div>` : ''}
+      ${opt.length ? `<details class="rrow"><summary><span class="rlab opt">선택</span><span class="muted">▸ ${opt.length}개 더보기</span></summary><div class="chips" style="margin-top:6px">${opt.map(chip).join('')}</div></details>` : ''}
+    </div>`;
+  };
+  const order = [...sources.filter(x => x === 'base'), ...sources.filter(x => x !== 'base' && !x.includes('+')), ...sources.filter(x => x.includes('+'))];
+  return `<div class="card"><div class="row" style="justify-content:space-between"><h3>맞춤 검사 경로</h3><span class="muted" style="font-size:13px">필수 ${reqDone}/${plan.required.length} 완료</span></div>
+    <div class="bar" style="margin:8px 0 12px"><i style="width:${plan.required.length ? reqDone / plan.required.length * 100 : 0}%"></i></div>
+    ${plan.sections?.length ? `<div class="secgrid">${plan.sections.map(x => `<div class="secpill ${x.hits.length ? 'hit' : ''}"><b>${esc(x.name)}</b><span>${x.hits.length ? '살펴보기' : '양호'}</span></div>`).join('')}</div><div class="muted" style="font-size:12.5px;margin:6px 0 10px">1단계 통합 선별 결과 · 살펴보기 영역만 아래 정밀 검사로 이어집니다</div>` : ''}
+    <div class="rcards">${order.map(cardOf).join('')}</div>
+    ${nextReq ? `<a class="btn primary block" href="#/run/${nextReq}" style="margin-top:12px">다음 필수 검사: ${esc(MOD[nextReq].title)} ▶</a>` : plan.required.length ? '<div class="infobox" style="margin-top:12px">필수 검사를 모두 마쳤습니다. 필요하면 선택 검사를 더 하고 건강지도로 넘어갑니다.</div>' : ''}</div>`;
 }
 function check() {
   const s = curSubject();

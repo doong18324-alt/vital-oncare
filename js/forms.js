@@ -1,6 +1,6 @@
 import { esc, round } from './ui.js';
 import { MODULES } from './catalog.js';
-import { triageItems, buildPlan } from './triage.js';
+import { screenItems, buildPlan } from './triage.js';
 
 const yn = (id, label, hint) => ({ id, type: 'yesno', label, hint });
 const num = (id, label, unit, min, max, step = 1, hint, optional) => ({ id, type: 'number', label, unit, min, max, step, hint, optional });
@@ -41,16 +41,17 @@ const DOSE = [['xr', '일반 X선(가슴·팔다리)', 0.05], ['dental', '치과
 
 export const FORMS = {
   intake: {
-    items: ctx => triageItems(ctx.group).map(i => yn(i.id, i.label)),
-    intro: '해당하면 "예"를 누릅니다. 응답에 따라 꼭 해야 할 필수 검사와 상황에 따라 더할 선택 검사가 자동으로 연결됩니다.',
+    items: ctx => screenItems(ctx.group),
+    intro: '1단계 통합 선별입니다. 영역마다 짧게 묻고, 가능하면 간단히 재 봅니다(측정 칸은 비워 둬도 됩니다). 신호가 나온 영역만 2단계 정밀 검사로 이어집니다.',
     score(a, ctx) {
       const avail = new Set(MODULES.filter(m => m.ages.includes(ctx.group) && m.id !== 'intake').map(m => m.id));
       const plan = buildPlan(a, ctx.group, avail);
-      const items = triageItems(ctx.group).filter(i => a[i.id] === 1);
+      const flags = plan.sections.map(sec => F(null, sec.hits.length ? 'warn' : 'ok', sec.hits.length ? `${sec.name}: ${sec.hits.join(', ')}` : `${sec.name}: 특이 신호 없음`)).concat(plan.combos.map(c => F(null, 'warn', c.why)));
+      const nHit = plan.sections.filter(x => x.hits.length).length;
       return {
-        metrics: { positives: items.length, required: plan.required, optional: plan.optional, reasons: plan.reasons, edges: plan.edges, combos: plan.combos, positivesIds: plan.positives, recommend: [...plan.required, ...plan.optional] },
-        flags: items.map(i => F(null, 'note', i.label.replace(/습니까\?|입니까\?|니까\?/, '다고 응답'))).concat(plan.combos.map(c => F(null, 'warn', c.why))),
-        summary: `해당 문항 ${items.length}개 · 필수 검사 ${plan.required.length}개 · 선택 검사 ${plan.optional.length}개`
+        metrics: { positives: plan.positives.length, required: plan.required, optional: plan.optional, reasons: plan.reasons, edges: plan.edges, combos: plan.combos, srcWhy: plan.srcWhy, sections: plan.sections, positivesIds: plan.positives, recommend: [...plan.required, ...plan.optional], phq2: a.phq_a != null ? a.phq_a + a.phq_b : null, gad2: a.gad_a != null ? a.gad_a + a.gad_b : null, sts5: a.sts5 ?? null, nrs: a.nrs ?? null, sbp: a.sbp ?? null, recall: a.recall ?? null },
+        flags,
+        summary: nHit ? `살펴볼 영역 ${nHit}곳 · 필수 정밀 검사 ${plan.required.length}개` : `살펴볼 영역 없음 · 연령 기본 검사 ${plan.required.length}개`
       };
     }
   },
@@ -476,10 +477,11 @@ export function runForm(id, root, ctx) {
   const def = FORMS[id];
   const items = typeof def.items === 'function' ? def.items(ctx) : def.items;
   const ans = {};
-  const visible = it => !def.show?.[it.id] || def.show[it.id](ans);
+  const visible = it => (!def.show?.[it.id] || def.show[it.id](ans)) && (!it.show || it.show(ans));
   const optional = it => it.optional || def.optional?.includes(it.id);
 
   const renderItem = it => {
+    if (it.type === 'head') return `<div class="qsec" data-item="${it.id}"><span>${esc(it.label)}</span>${it.hint ? `<small>${esc(it.hint)}</small>` : ''}</div>`;
     const hint = it.hint ? `<div class="qh">${esc(it.hint)}</div>` : '';
     let body = '';
     if (it.type === 'yesno') body = `<div class="opts">${[['예', 1], ['아니오', 0]].map(([l, v]) => `<button class="opt" data-q="${it.id}" data-v="${v}">${l}</button>`).join('')}</div>`;
@@ -513,6 +515,7 @@ export function runForm(id, root, ctx) {
   root.querySelector('#fsave').addEventListener('click', () => {
     const missing = [], bad = [];
     for (const it of items) {
+      if (it.type === 'head') continue;
       if (!visible(it)) { if (it.type !== 'multi') delete ans[it.id]; continue; }
       const v = ans[it.id];
       if (it.type === 'number' && v != null && (v < it.min || v > it.max)) bad.push(it.label);
