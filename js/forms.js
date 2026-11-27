@@ -42,7 +42,7 @@ const DOSE = [['xr', '일반 X선(가슴·팔다리)', 0.05], ['dental', '치과
 export const FORMS = {
   intake: {
     items: ctx => screenItems(ctx.group),
-    intro: '1단계 통합 선별입니다. 영역마다 짧게 묻고, 가능하면 간단히 재 봅니다(측정 칸은 비워 둬도 됩니다). 신호가 나온 영역만 2단계 정밀 검사로 이어집니다.',
+    intro: '1단계 통합 선별입니다. 영역마다 짧게 묻고, 가능하면 간단히 재 봅니다(측정 칸은 비워 둬도 됩니다). 신호가 나온 영역에 맞춰 더 해 볼 검사를 추천합니다.',
     score(a, ctx) {
       const avail = new Set(MODULES.filter(m => m.ages.includes(ctx.group) && m.id !== 'intake').map(m => m.id));
       const plan = buildPlan(a, ctx.group, avail);
@@ -51,7 +51,7 @@ export const FORMS = {
       return {
         metrics: { positives: plan.positives.length, required: plan.required, optional: plan.optional, reasons: plan.reasons, edges: plan.edges, combos: plan.combos, srcWhy: plan.srcWhy, sections: plan.sections, positivesIds: plan.positives, recommend: [...plan.required, ...plan.optional], phq2: a.phq_a != null ? a.phq_a + a.phq_b : null, gad2: a.gad_a != null ? a.gad_a + a.gad_b : null, sts5: a.sts5 ?? null, nrs: a.nrs ?? null, sbp: a.sbp ?? null, recall: a.recall ?? null },
         flags,
-        summary: nHit ? `살펴볼 영역 ${nHit}곳 · 필수 정밀 검사 ${plan.required.length}개` : `살펴볼 영역 없음 · 연령 기본 검사 ${plan.required.length}개`
+        summary: nHit ? `살펴볼 영역 ${nHit}곳 · 추천 검사 ${plan.required.length}개` : `살펴볼 영역 없음 · 연령 기본 추천 ${plan.required.length}개`
       };
     }
   },

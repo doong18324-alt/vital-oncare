@@ -144,7 +144,7 @@ function pathHtml(latest, ctx, compact) {
   const plan = planOf(latest.intake);
   const okAge = id => MOD[id]?.ages.includes(ctx.group);
   plan.required = plan.required.filter(okAge); plan.optional = plan.optional.filter(okAge);
-  if (!latest.intake) return `<div class="card"><h3>맞춤 검사 경로</h3><p class="muted">통합 문진을 하면 응답에 맞춰 필수 검사와 선택 검사가 네트워크로 연결됩니다.</p><a class="btn primary block" href="#/run/intake" style="margin-top:8px">통합 문진 하기</a></div>`;
+  if (!latest.intake) return `<div class="card"><h3>맞춤 검사 경로</h3><p class="muted">통합 문진을 하면 응답에 맞춰 어떤 검사를 하면 좋을지 추천해 드립니다.</p><a class="btn primary block" href="#/run/intake" style="margin-top:8px">통합 문진 하기</a></div>`;
   const reqDone = plan.required.filter(id => latest[id]).length;
   const nextReq = plan.required.find(id => !latest[id]);
   const chip = id => `<a class="chip ${latest[id] ? 'done' : ''}" href="#/run/${id}">${latest[id] ? '✓ ' : ''}${esc(MOD[id].title)}</a>`;
@@ -159,16 +159,16 @@ function pathHtml(latest, ctx, compact) {
     const allDone = req.length && req.every(id => latest[id]);
     return `<div class="rcard ${combo ? 'combo' : base ? 'base' : ''}">
       <div class="rhead">${combo ? '⚠ ' : ''}<b>${esc(title)}</b>${plan.srcWhy?.[src] ? `<span class="muted" style="font-size:12.5px">${esc(plan.srcWhy[src])}</span>` : ''}${allDone ? '<span class="badge lv-ok">완료</span>' : ''}</div>
-      ${req.length ? `<div class="rrow"><span class="rlab req">${combo ? '추가' : '필수'}</span><div class="chips">${req.map(chip).join('')}</div></div>` : ''}
-      ${opt.length ? `<details class="rrow"><summary><span class="rlab opt">선택</span><span class="muted">▸ ${opt.length}개 더보기</span></summary><div class="chips" style="margin-top:6px">${opt.map(chip).join('')}</div></details>` : ''}
+      ${req.length ? `<div class="rrow"><span class="rlab req">${combo ? '함께 추천' : '추천'}</span><div class="chips">${req.map(chip).join('')}</div></div>` : ''}
+      ${opt.length ? `<details class="rrow"><summary><span class="rlab opt">고려</span><span class="muted">▸ ${opt.length}개 더보기</span></summary><div class="chips" style="margin-top:6px">${opt.map(chip).join('')}</div></details>` : ''}
     </div>`;
   };
   const order = [...sources.filter(x => x === 'base'), ...sources.filter(x => x !== 'base' && !x.includes('+')), ...sources.filter(x => x.includes('+'))];
-  return `<div class="card"><div class="row" style="justify-content:space-between"><h3>맞춤 검사 경로</h3><span class="muted" style="font-size:13px">필수 ${reqDone}/${plan.required.length} 완료</span></div>
+  return `<div class="card"><div class="row" style="justify-content:space-between"><h3>맞춤 검사 경로</h3><span class="muted" style="font-size:13px">추천 ${reqDone}/${plan.required.length} 완료</span></div>
     <div class="bar" style="margin:8px 0 12px"><i style="width:${plan.required.length ? reqDone / plan.required.length * 100 : 0}%"></i></div>
-    ${plan.sections?.length ? `<div class="secgrid">${plan.sections.map(x => `<div class="secpill ${x.hits.length ? 'hit' : ''}"><b>${esc(x.name)}</b><span>${x.hits.length ? '살펴보기' : '양호'}</span></div>`).join('')}</div><div class="muted" style="font-size:12.5px;margin:6px 0 10px">1단계 통합 선별 결과 · 살펴보기 영역만 아래 정밀 검사로 이어집니다</div>` : ''}
+    ${plan.sections?.length ? `<div class="secgrid">${plan.sections.map(x => `<div class="secpill ${x.hits.length ? 'hit' : ''}"><b>${esc(x.name)}</b><span>${x.hits.length ? '살펴보기' : '양호'}</span></div>`).join('')}</div><div class="muted" style="font-size:12.5px;margin:6px 0 10px">1단계 통합 선별 결과 · 살펴보기 영역에 맞는 검사를 추천합니다 · 최종 판단은 현장에서</div>` : ''}
     <div class="rcards">${order.map(cardOf).join('')}</div>
-    ${nextReq ? `<a class="btn primary block" href="#/run/${nextReq}" style="margin-top:12px">다음 필수 검사: ${esc(MOD[nextReq].title)} ▶</a>` : plan.required.length ? '<div class="infobox" style="margin-top:12px">필수 검사를 모두 마쳤습니다. 필요하면 선택 검사를 더 하고 건강지도로 넘어갑니다.</div>' : ''}</div>`;
+    ${nextReq ? `<a class="btn primary block" href="#/run/${nextReq}" style="margin-top:12px">다음 추천 검사: ${esc(MOD[nextReq].title)} ▶</a>` : plan.required.length ? '<div class="infobox" style="margin-top:12px">추천 검사를 모두 마쳤습니다. 필요하면 고려 검사를 더 하고 건강지도로 넘어갑니다.</div>' : ''}</div>`;
 }
 function check() {
   const s = curSubject();
@@ -180,7 +180,7 @@ function check() {
   if (!checkMode) checkMode = latest.intake ? 'path' : 'domain';
   const card = m => {
     const r = latest[m.id];
-    return `<a class="mod ${reqSet.has(m.id) ? 'rec' : ''}" href="#/run/${m.id}">${r ? `<span class="done">${badge(maxLevel(r.flags))}</span>` : ''}${domIcon(modDomain(m))}<div><div class="t">${esc(m.title)}</div><div class="d">${esc(m.desc)}</div></div><div class="meta">${reqSet.has(m.id) ? '<span class="tag req">필수</span>' : optSet.has(m.id) ? '<span class="tag opt">선택</span>' : ''}<span class="tag">${m.sensor}</span><span class="tag">${m.min}분</span>${r ? `<span class="tag">${fmtDate(r.time).slice(5)}</span>` : ''}</div></a>`;
+    return `<a class="mod ${reqSet.has(m.id) ? 'rec' : ''}" href="#/run/${m.id}">${r ? `<span class="done">${badge(maxLevel(r.flags))}</span>` : ''}${domIcon(modDomain(m))}<div><div class="t">${esc(m.title)}</div><div class="d">${esc(m.desc)}</div></div><div class="meta">${reqSet.has(m.id) ? '<span class="tag req">추천</span>' : optSet.has(m.id) ? '<span class="tag opt">고려</span>' : ''}<span class="tag">${m.sensor}</span><span class="tag">${m.min}분</span>${r ? `<span class="tag">${fmtDate(r.time).slice(5)}</span>` : ''}</div></a>`;
   };
   let body = '';
   if (checkMode === 'domain') {
@@ -193,7 +193,7 @@ function check() {
   }
   const doneN = mods.filter(m => latest[m.id]).length;
   view.innerHTML = `<div class="wrap"><div class="eyebrow">1단계 · 건강확인</div><h1>${esc(s.code)} 님 평가</h1>
-    <p class="lead">${AGE_LABEL[ctx.group]} 대상 ${mods.length}개 항목 중 ${doneN}개 완료. 파란 테두리는 통합 문진에서 연결된 필수 검사입니다.</p>
+    <p class="lead">${AGE_LABEL[ctx.group]} 대상 ${mods.length}개 항목 중 ${doneN}개 완료. 파란 테두리는 통합 문진에서 추천된 검사입니다. 실제 검사 여부는 현장에서 판단합니다.</p>
     ${!latest.intake ? `<a class="btn teal block" href="#/run/intake" style="margin-bottom:12px">통합 문진부터 시작</a>` : ''}
     <div class="seg"><button data-m="path" class="${checkMode === 'path' ? 'on' : ''}">맞춤 경로 ${reqSet.size ? reqSet.size : ''}</button><button data-m="domain" class="${checkMode === 'domain' ? 'on' : ''}">영역별</button><button data-m="dept" class="${checkMode === 'dept' ? 'on' : ''}">학과별</button></div>
     ${body}
@@ -248,7 +248,7 @@ async function resultView(rid) {
     <div id="ph"></div>
     ${(() => { const ds = [...new Set((r.flags || []).filter(f => f.domain && (f.level === 'warn' || f.level === 'risk')).map(f => f.domain))]; const ts = ds.flatMap(topicsFor); return ts.length ? `<div class="card"><h3>함께 안내할 교육 자료</h3><div class="list">${ts.map(t => `<a class="it" href="#/learn/${t.id}">${domIcon(t.domain, 'sm')}<div class="grow"><div class="ttl">${esc(t.title)}</div></div>${CHEV}</a>`).join('')}</div></div>` : ''; })()}
     ${r.moduleId === 'intake' ? pathHtml(latest, ctx) : ''}
-    ${r.moduleId !== 'intake' && rec.length ? `<div class="sechead"><h3>다음 검사</h3></div><div class="grid g2">${rec.map(x => `<a class="mod" href="#/run/${x}" style="min-height:auto"><div class="t">${esc(MOD[x].title)} ${pl.required.includes(x) ? '<span class="tag req">필수</span>' : '<span class="tag opt">선택</span>'}</div><div class="d">${esc(MOD[x].desc)}</div></a>`).join('')}</div>` : ''}
+    ${r.moduleId !== 'intake' && rec.length ? `<div class="sechead"><h3>다음 검사</h3></div><div class="grid g2">${rec.map(x => `<a class="mod" href="#/run/${x}" style="min-height:auto"><div class="t">${esc(MOD[x].title)} ${pl.required.includes(x) ? '<span class="tag req">추천</span>' : '<span class="tag opt">고려</span>'}</div><div class="d">${esc(MOD[x].desc)}</div></a>`).join('')}</div>` : ''}
     <div class="row" style="margin-top:14px"><a class="btn ghost" href="#/check">다른 항목</a><a class="btn primary" href="#/map">건강지도</a></div>
     <button class="btn danger block" id="del" style="margin-top:10px">이 결과 삭제</button></div>`;
   $('#del').onclick = () => { if (confirm('이 결과를 삭제할까요?')) { results.remove(r.id); location.hash = '#/check'; } };
