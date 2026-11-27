@@ -8,9 +8,10 @@ const COLS = {
   subject: ['id', 'code', 'name', 'birthYear', 'sex', 'site', 'consent', 'research', 'memo', 'createdAt', 'updatedAt'],
   result: ['id', 'time', 'subjectId', 'subjectCode', 'moduleId', 'moduleTitle', 'level', 'summary', 'assessor', 'role', 'studentId', 'dept', 'site', 'approved', 'approvedBy', 'approvedAt', 'metrics', 'flags', 'answers', 'memo', 'photoIds'],
   plan: ['id', 'createdAt', 'subjectId', 'subjectCode', 'author', 'confirmed', 'supervisor', 'confirmedAt', 'items'],
-  photo: ['id', 'subjectId', 'view', 'time', 'fileUrl']
+  photo: ['id', 'subjectId', 'view', 'time', 'fileUrl'],
+  voice: ['id', 'time', 'code', 'name', 'birthYear', 'sex', 'site', 'assessor', 'level', 'phq9', 'item9', 'profile', 'sc_speed', 'sc_flow', 'sc_melody', 'sc_energy', 'sc_clarity', 'sc_mood', 'articRate', 'speechRate', 'pauseMean', 'pausePerMin', 'pauseRatio', 'f0Mean', 'f0SdSt', 'intSd', 'hnr', 'jitterApprox', 'shimmerApprox', 'speechSec', 'summary']
 };
-const NAMES = { subject: '대상자', result: '평가결과', plan: '맞춤계획', photo: '사진' };
+const NAMES = { subject: '대상자', result: '평가결과', plan: '맞춤계획', photo: '사진', voice: '온보이스' };
 const TIME_COLS = ['time', 'createdAt', 'updatedAt', 'approvedAt', 'confirmedAt'];
 
 function setup() {
@@ -20,7 +21,7 @@ function setup() {
     token = Utilities.getUuid().replace(/-/g, '').slice(0, 24);
     props.setProperty('TOKEN', token);
   }
-  ['subject', 'result', 'plan', 'photo'].forEach(k => sheetFor(SpreadsheetApp.getActive(), k));
+  ['subject', 'result', 'plan', 'photo', 'voice'].forEach(k => sheetFor(SpreadsheetApp.getActive(), k));
   DriveApp.getRootFolder();
   Logger.log('앱 설정에 넣을 TOKEN: ' + token);
 }
