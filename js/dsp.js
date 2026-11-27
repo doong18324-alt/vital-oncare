@@ -139,15 +139,81 @@ export function pos(rgb, fs) {
   return h;
 }
 
-export function analyzePulse(samples, fs = 30, mode = 'pos') {
-  if (samples.length < fs * 4) return null;
-  let raw;
-  if (mode === 'pos') raw = pos(resample(samples, fs, ['r', 'g', 'b']), fs);
-  else raw = resample(samples, fs, ['v']).v.map(v => -v);
+export function chrom(rgb, fs) {
+  const n = rgb.r.length, mr = mean(rgb.r), mg = mean(rgb.g), mb = mean(rgb.b);
+  const X = bandpass(rgb.r.map((r, i) => 3 * r / mr - 2 * rgb.g[i] / mg), fs, 0.7, 3.0);
+  const Y = bandpass(rgb.r.map((r, i) => 1.5 * r / mr + rgb.g[i] / mg - 1.5 * rgb.b[i] / mb), fs, 0.7, 3.0);
+  const L = Math.round(1.6 * fs), h = new Array(n).fill(0);
+  const win = Array.from({ length: L }, (_, k) => 0.5 - 0.5 * Math.cos(2 * Math.PI * k / (L - 1)));
+  for (let s = 0; s + L <= n; s += Math.max(1, L >> 1)) {
+    const x = X.slice(s, s + L), y = Y.slice(s, s + L), a = std(x) / std(y);
+    for (let k = 0; k < L; k++) h[s + k] += (x[k] - a * y[k]) * win[k];
+  }
+  return h;
+}
+
+function spectrum(x, fs, lo, hi) {
+  const n = x.length, N = Math.max(2048, nextPow2(n * 4)), re = new Float64Array(N), im = new Float64Array(N);
+  const d = detrend(x);
+  for (let i = 0; i < n; i++) re[i] = d[i] * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / (n - 1)));
+  fftInPlace(re, im);
+  const df = fs / N, f = [], P = [];
+  for (let k = Math.ceil(lo / df); k <= Math.floor(hi / df); k++) { f.push(k * df); P.push(re[k] * re[k] + im[k] * im[k]); }
+  return { f, P };
+}
+
+function topPeaks(sp, k = 3) {
+  const out = [];
+  for (let i = 1; i < sp.P.length - 1; i++) if (sp.P[i] >= sp.P[i - 1] && sp.P[i] >= sp.P[i + 1]) out.push({ f: sp.f[i], p: sp.P[i] });
+  return out.sort((a, b) => b.p - a.p).slice(0, k);
+}
+
+/* 10초 창을 1초씩 옮기며 스펙트럼 피크를 추적: 움직임·조명 잡음 피크로 튀는 것을 줄임 */
+export function trackHR(x, fs, lo = 0.7, hi = 3.0, winS = 10) {
+  const W = Math.round(winS * fs), step = Math.round(fs), est = [];
+  if (x.length < W) return null;
+  let prev = null;
+  for (let s = 0; s + W <= x.length; s += step) {
+    const sp = spectrum(x.slice(s, s + W), fs, lo, hi), pk = topPeaks(sp, 4);
+    if (!pk.length) continue;
+    const tot = sp.P.reduce((a, b) => a + b, 0) || 1;
+    let best = pk[0];
+    if (prev != null) {
+      let bs = -1;
+      for (const c of pk) { const sc = c.p * Math.exp(-(((c.f - prev) / 0.2) ** 2)); if (sc > bs) { bs = sc; best = c; } }
+      if (best.p < pk[0].p * 0.25) best = pk[0];
+    }
+    let band = 0;
+    sp.f.forEach((f, i) => { if (Math.abs(f - best.f) <= 0.1 || Math.abs(f - 2 * best.f) <= 0.1) band += sp.P[i]; });
+    est.push({ f: best.f, q: band / tot });
+    prev = prev == null ? best.f : 0.7 * prev + 0.3 * best.f;
+  }
+  if (!est.length) return null;
+  const good = est.filter(e => e.q >= 0.25), use = good.length >= est.length * 0.4 ? good : est;
+  return { hr: median(use.map(e => e.f)) * 60, sqi: mean(est.map(e => e.q)), n: est.length, stable: std(use.map(e => e.f * 60)) };
+}
+
+function evalSignal(raw, fs) {
   const f = bandpass(raw, fs, 0.7, 3.0);
   const s = spectralPeak(f, fs, 0.7, 3.0);
-  const hr = s.f * 60;
-  return { hr, sqi: s.sqi, filtered: f, hrv: hrvFromPeaks(findPeaks(f, fs, hr)) };
+  let hr = s.f * 60, sqi = s.sqi;
+  if (f.length >= fs * 20 && sqi < 0.35) {
+    const tr = trackHR(f, fs, 0.7, 3.0, 15);
+    if (tr && tr.stable < 6 && tr.sqi > sqi) { hr = tr.hr; sqi = (sqi + tr.sqi) / 2; }
+  }
+  return { hr, sqi, filtered: f };
+}
+
+export function analyzePulse(samples, fs = 30, mode = 'pos') {
+  if (samples.length < fs * 4) return null;
+  let best;
+  if (mode === 'pos') {
+    const rgb = resample(samples, fs, ['r', 'g', 'b']);
+    best = { ...evalSignal(pos(rgb, fs), fs), method: 'POS' };
+  } else {
+    best = { ...evalSignal(resample(samples, fs, ['v']).v.map(v => -v), fs), method: 'mono' };
+  }
+  return { ...best, hrv: hrvFromPeaks(findPeaks(best.filtered, fs, best.hr)) };
 }
 
 export const MG = 1000 / 9.80665;

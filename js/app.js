@@ -77,11 +77,14 @@ function home() {
       <a class="btn primary block" href="#/check" style="margin-top:16px">건강확인 시작</a>` : `<h3>대상자를 선택하세요</h3><p class="muted">등록된 주민을 고르거나 새로 등록합니다.</p><a class="btn primary block" href="#/subjects" style="margin-top:14px">대상자 선택·등록</a>`}
     </div>
     <div class="grid g3"><div class="kpi"><div class="k">대상자</div><div class="v">${subjects.all().length}<small>명</small></div></div><div class="kpi"><div class="k">평가</div><div class="v">${all.length}<small>건</small></div></div><div class="kpi"><div class="k">케어플랜</div><div class="v">${plans.all().length}<small>건</small></div></div></div>
+    ${(() => { const g = sync.get(), n = sync.pending(); return g.url ? `<div class="card row" style="margin-top:14px">${domIcon('function')}<div style="flex:1"><b style="font-size:17px">구글 시트 전송</b><div class="muted" id="hsyncst">보낼 기록 ${n}건 · 마지막 ${g.last ? fmtDate(g.last, true) : '-'}${g.lastError ? ' · 오류 있음' : ''}</div></div><button class="btn teal" id="hsync" style="flex:none;min-height:38px;padding:6px 14px">지금 보내기</button></div>` : `<a class="card row" href="#/settings" style="color:inherit;margin-top:14px">${domIcon('function')}<div style="flex:1"><b style="font-size:17px">구글 시트 연동하기</b><div class="muted">설정에서 웹 앱 URL과 토큰을 넣으면 기록이 시트로 전송됩니다</div></div>${CHEV}</a>`; })()}
     <a class="card row" href="#/learn" style="color:inherit;margin-top:14px">${domIcon('mood')}<div style="flex:1"><b style="font-size:17px">주민 건강 교육 자료실</b><div class="muted">낙상, 혈압, 구강, 영양 등 ${TOPICS.length}개 안내문</div></div>${CHEV}</a>
     <div class="sechead"><h3>진행 흐름</h3></div>
     <div class="flow">${TABS.map(([id, n, ic], i) => `<a href="#/${id}"><span class="ico" style="background:${['linear-gradient(180deg,#5ac8fa,#0071e3)','linear-gradient(180deg,#ff6961,#ff3b30)','linear-gradient(180deg,#ffb340,#ff7a00)','linear-gradient(180deg,#66e28a,#34c759)','linear-gradient(180deg,#7d7aff,#5856d6)'][i]}">${ic}</span><div style="flex:1"><div class="tt">${n}</div><div class="dd">${desc[i]}</div></div>${CHEV}</a>`).join('')}</div>
-    <p class="muted" style="margin-top:24px;font-size:13px">건강관리·교육·선별 목적의 도구이며 진단이나 치료를 대신하지 않습니다. 모든 결과는 면허를 가진 지도교수가 확인합니다. 데이터는 이 기기에만 저장됩니다.</p>
+    <p class="muted" style="margin-top:24px;font-size:13px">건강관리·교육·선별 목적의 도구이며 진단이나 치료를 대신하지 않습니다. 모든 결과는 면허를 가진 지도교수가 확인합니다. 데이터는 이 기기에 저장되고, 연동하면 내 구글 시트로도 전송됩니다.</p>
   </div>`;
+  const hs = $('#hsync');
+  if (hs) hs.onclick = async () => { hs.disabled = true; hs.textContent = '보내는 중'; try { const r = await flush(); toast(sync.get().lastError ? '전송 오류: ' + sync.get().lastError : `${r.sent}건 전송했습니다`); } catch (e) { toast('전송 실패: 인터넷 연결을 확인하세요'); } home(); };
 }
 
 /* ---------- subjects ---------- */
@@ -456,10 +459,12 @@ function reportView() {
     <div class="card"><p class="muted">GHU 바이탈 성과 소식 양식에 맞춰 현재 수치로 채운 글을 복사합니다.</p><button class="btn teal block" id="perf" style="margin-top:8px">성과 양식 복사</button></div>
     <div class="sechead"><h3>데이터</h3></div>
     <div class="card"><div class="row"><button class="btn line" id="csv">평가 CSV</button><button class="btn line" id="bk">전체 백업(JSON)</button></div>
+      <button class="btn teal block" id="rsync" style="margin-top:8px">구글 시트로 전체 보내기</button>
       <label class="btn ghost block" style="margin-top:8px">백업 불러오기<input type="file" accept="application/json" id="imp" hidden></label>
       <p class="muted" style="margin-top:8px">데이터는 이 기기 브라우저에만 저장됩니다. 정기적으로 백업하고, 바이탈 서버 연동 후에는 학교 서버로 옮깁니다.</p></div></div>`;
   $$('[data-p]').forEach(b => b.onclick = () => { period = b.dataset.p; reportView(); });
   $('#perf').onclick = () => copy(perfText(d));
+  $('#rsync').onclick = async () => { if (!sync.get().url) { toast('설정에서 구글 시트 연동을 먼저 하세요'); location.hash = '#/settings'; return; } enqueueAll(); const r = await flush(); toast(sync.get().lastError ? '전송 오류: ' + sync.get().lastError : `${r.sent}건 전송했습니다`); };
   $('#csv').onclick = () => download(`vital-oncare-results-${new Date().toISOString().slice(0, 10)}.csv`, '﻿' + toCsv(d.rs), 'text/csv');
   $('#bk').onclick = () => download(`vital-oncare-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(exportAll(), null, 1), 'application/json');
   $('#imp').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { importAll(JSON.parse(await f.text())); toast('불러왔습니다'); reportView(); } catch (x) { alert(x.message); } };
@@ -514,7 +519,17 @@ function perfText(d) {
 /* ---------- settings ---------- */
 function settingsView() {
   const st = settings.get();
-  view.innerHTML = `<div class="wrap"><div class="eyebrow">설정</div><h1>평가자 정보</h1>
+  view.innerHTML = `<div class="wrap"><div class="eyebrow">설정</div><h1>설정</h1>
+    <div class="card" id="syncCard" style="margin-top:14px"><h3>구글 시트 연동 · 데이터 보내기</h3>
+      <p class="muted">저장할 때마다 대상자·평가·계획·승인 내역을 내 구글 시트로 보냅니다. 설정 방법은 저장소의 apps-script/README를 따릅니다.</p>
+      <label class="field" style="margin-top:10px"><span>웹 앱 URL (https://script.google.com/macros/s/…/exec)</span><input class="input" id="gu" value="${esc(sync.get().url)}" placeholder="https://script.google.com/macros/s/.../exec"></label>
+      <label class="field"><span>보안 토큰 (Apps Script에 설정한 TOKEN과 같게)</span><input class="input" id="gt" value="${esc(sync.get().token)}"></label>
+      <label class="row" style="margin-bottom:8px"><input type="checkbox" id="ga" ${sync.get().auto ? 'checked' : ''}> <span>저장할 때 자동 전송</span></label>
+      <label class="row" style="margin-bottom:8px"><input type="checkbox" id="gp" ${sync.get().photos ? 'checked' : ''}> <span>사진도 구글 드라이브로 전송</span></label>
+      <div class="muted" id="gs" style="margin:8px 0">대기 ${sync.pending()}건 · 마지막 전송 ${sync.get().last ? fmtDate(sync.get().last, true) : '-'}${sync.get().lastError ? ' · 오류: ' + esc(sync.get().lastError) : ''}</div>
+      <div class="row"><button class="btn ghost" id="gsave">저장</button><button class="btn ghost" id="gtest">연결 테스트</button></div>
+      <div class="row" style="margin-top:8px"><button class="btn line" id="gnow">지금 보내기</button><button class="btn line" id="gall">전체 다시 보내기</button></div></div>
+    <h2 style="margin-top:22px">평가자 정보</h2>
     <div class="card" style="margin-top:14px">
       <label class="field"><span>평가자 이름</span><input class="input" id="as" value="${esc(st.assessor)}"></label>
       <label class="field"><span>역할</span><select class="input" id="rl"><option value="student" ${st.role === 'student' ? 'selected' : ''}>학생(지도교수 승인 필요)</option><option value="faculty" ${st.role === 'faculty' ? 'selected' : ''}>교수(직접 승인)</option><option value="staff" ${st.role === 'staff' ? 'selected' : ''}>직원·활동가</option></select></label>
@@ -524,18 +539,9 @@ function settingsView() {
       <label class="field"><span>기본 활동 거점</span><input class="input" id="si" value="${esc(st.site)}" placeholder="예: 스마트케어빌리지"></label>
       <button class="btn primary block" id="save">저장</button></div>
     <a class="card row" href="#/review" style="color:inherit">${domIcon('safety')}<div style="flex:1"><b>지도교수 승인</b><div class="muted">학생이 저장한 결과 확인·승인</div></div>${CHEV}</a>
-    <div class="card"><h3>구글 시트 연동 (Apps Script)</h3>
-      <p class="muted">저장할 때마다 대상자·평가·계획·승인 내역을 내 구글 시트로 보냅니다. 설정 방법은 저장소의 apps-script/README를 따릅니다.</p>
-      <label class="field" style="margin-top:10px"><span>웹 앱 URL (https://script.google.com/macros/s/…/exec)</span><input class="input" id="gu" value="${esc(sync.get().url)}" placeholder="https://script.google.com/macros/s/.../exec"></label>
-      <label class="field"><span>보안 토큰 (Apps Script에 설정한 TOKEN과 같게)</span><input class="input" id="gt" value="${esc(sync.get().token)}"></label>
-      <label class="row" style="margin-bottom:8px"><input type="checkbox" id="ga" ${sync.get().auto ? 'checked' : ''}> <span>저장할 때 자동 전송</span></label>
-      <label class="row" style="margin-bottom:8px"><input type="checkbox" id="gp" ${sync.get().photos ? 'checked' : ''}> <span>사진도 구글 드라이브로 전송</span></label>
-      <div class="muted" id="gs" style="margin:8px 0">대기 ${sync.pending()}건 · 마지막 전송 ${sync.get().last ? fmtDate(sync.get().last, true) : '-'}${sync.get().lastError ? ' · 오류: ' + esc(sync.get().lastError) : ''}</div>
-      <div class="row"><button class="btn ghost" id="gsave">저장</button><button class="btn ghost" id="gtest">연결 테스트</button></div>
-      <div class="row" style="margin-top:8px"><button class="btn line" id="gnow">지금 보내기</button><button class="btn line" id="gall">전체 다시 보내기</button></div></div>
     <div class="card"><h3>시력검사 화면 보정</h3><p class="muted">기기를 바꿨으면 다시 보정합니다.</p><button class="btn ghost block" id="cal" style="margin-top:8px">보정 초기화</button></div>
     <div class="card"><h3>데이터 초기화</h3><p class="muted">이 기기의 모든 대상자·평가·계획을 지웁니다. 먼저 성과보고에서 백업하세요.</p><button class="btn danger block" id="wipe" style="margin-top:8px">모두 삭제</button></div>
-    <p class="muted">Vital OnCare 시제품 v1.0 · 광주보건대학교 AI대학혁신본부 · 데이터는 이 기기에만 저장됩니다.</p></div>`;
+    <p class="muted">Vital OnCare 시제품 v1.1 · 광주보건대학교 · 데이터는 이 기기에 저장되고, 연동 시 내 구글 시트로 전송됩니다.</p></div>`;
   $('#save').onclick = () => { settings.set({ assessor: $('#as').value.trim(), role: $('#rl').value, studentId: $('#sid').value.trim(), dept: $('#dp').value, supervisor: $('#sp').value.trim(), site: $('#si').value.trim() }); toast('저장했습니다'); };
   const gsave = () => sync.set({ url: $('#gu').value.trim(), token: $('#gt').value.trim(), auto: $('#ga').checked, photos: $('#gp').checked });
   const gstat = () => { const g = sync.get(); $('#gs').textContent = `대기 ${sync.pending()}건 · 마지막 전송 ${g.last ? fmtDate(g.last, true) : '-'}${g.lastError ? ' · 오류: ' + g.lastError : ''}`; };
