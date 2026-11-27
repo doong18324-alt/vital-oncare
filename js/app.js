@@ -1,5 +1,5 @@
 import { $, $$, esc, badge, fmtDate, ageOf, ageGroupOf, AGE_LABEL, SEX_LABEL, toast, maxLevel, LEVELS, sparkline, uid } from './ui.js';
-import { settings, subjects, current, results, plans, photos, exportAll, importAll } from './store.js';
+import { settings, subjects, current, results, plans, photos, exportAll, importAll, sync, flush, enqueueAll, testSync } from './store.js';
 import { MODULES, MOD, DEPTS, DOMAINS, PLAN_TEMPLATES, ICONS, AGES, domIcon } from './catalog.js';
 const CHEV = '<svg class="chev" width="8" height="14" viewBox="0 0 8 14"><path d="M1 1l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const modDomain = m => m.icon || (m.id === 'intake' ? 'intake' : m.domains[0]);
@@ -66,10 +66,11 @@ function home() {
   const desc = ['통합 문진과 학과별 휴대폰 측정', '영역별 통합 프로파일', '다학제 문제 목록과 지도교수 확인', '재평가 일정과 변화 추적', '참여·평가·의뢰 실적 집계'];
   view.innerHTML = `<div class="wrap">
     <section class="hero">
-      <div class="eyebrow">GHU 바이탈 온케어</div>
+      <img class="wordmark" src="icons/logo-wordmark.png" alt="GHU Vital OnCare">
       <h1>온몸. 온 생애.<br><span class="grad">온 학과가 함께.</span></h1>
       <p class="lead">휴대폰 하나로 지역 주민을 평가하고, 10개 보건계열 학과가 하나의 건강지도와 맞춤계획으로 함께 관리합니다.</p>
     </section>
+    ${(() => { const today = new Date().toISOString().slice(0, 10); const due = plans.all().flatMap(p => p.items.filter(i => i.status === 'open' && i.due <= addWeeks(1))).length; const pend = all.filter(r => !r.approved).length; return (due || pend) ? `<div class="grid g2" style="margin-bottom:14px">${due ? `<a class="kpi" href="#/track" style="color:inherit"><div class="k">재평가 1주 이내·지남</div><div class="v" style="color:var(--warn)">${due}<small>건</small></div></a>` : ''}${pend ? `<a class="kpi" href="#/review" style="color:inherit"><div class="k">승인 대기</div><div class="v" style="color:var(--blue)">${pend}<small>건</small></div></a>` : ''}</div>` : ''; })()}
     ${!st.assessor ? `<a class="card row" href="#/settings" style="color:inherit">${domIcon('intake')}<div style="flex:1"><b>평가자 정보 입력</b><div class="muted">처음이라면 이름과 학과를 먼저 등록하세요</div></div>${CHEV}</a>` : ''}
     <div class="card">
       ${s ? `<div class="subject-card"><div class="avatar">${esc(initials)}</div><div style="flex:1"><div class="muted" style="font-size:13px">현재 대상자</div><div style="font-size:22px;font-weight:700;letter-spacing:-.03em">${esc(s.code)}${s.name ? ' · ' + esc(s.name) : ''}</div><div class="muted">${AGE_LABEL[ageGroupOf(ageOf(s))]} · ${ageOf(s)}세 · ${SEX_LABEL[s.sex] || ''}</div></div><a class="btn ghost" href="#/subjects" style="min-height:36px;padding:6px 14px;font-size:15px">변경</a></div>
@@ -203,7 +204,7 @@ async function resultView(rid) {
   const rec = (latest.intake?.metrics?.recommend || []).filter(x => !latest[x] && MOD[x]?.ages.includes(ctx.group)).slice(0, 4);
   const metrics = Object.entries(r.metrics || {}).filter(([k, v]) => v != null && typeof v !== 'object');
   view.innerHTML = `<div class="wrap"><div class="eyebrow">${esc(m.title)} 결과</div><h1>${esc(r.summary || '')}</h1>
-    <p class="lead">${esc(s.code)} · ${fmtDate(r.time, true)} · 평가자 ${esc(r.assessor || '-')}</p>
+    <p class="lead">${esc(s.code)} · ${fmtDate(r.time, true)} · 평가자 ${esc(r.assessor || '-')} · ${r.approved ? `<span class="badge lv-ok">승인 ${esc(r.approvedBy || '')}</span>` : '<a class="badge lv-warn" href="#/review">승인 대기</a>'}</p>
     ${r.alert ? `<div class="riskbox">${esc(r.alert)}</div>` : ''}
     <div class="card"><h3>판정</h3><div style="height:6px"></div><ul class="flags">${(r.flags || []).map(f => `<li>${badge(f.level)}<span>${esc(f.text)}${f.domain ? ` <span class="muted">· ${DOMAINS[f.domain]?.name}</span>` : ''}</span></li>`).join('') || '<li class="muted">판정 없음</li>'}</ul></div>
     ${metrics.length ? `<div class="card"><h3>측정값</h3><div class="scroll"><table class="t">${metrics.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="n">${esc(v)}</td></tr>`).join('')}</table></div></div>` : ''}
@@ -216,7 +217,10 @@ async function resultView(rid) {
   if (r.photoIds?.length) {
     const imgs = [];
     for (const id of r.photoIds) { try { const p = await photos.get(id); if (p) imgs.push(p); } catch (e) {} }
-    if (imgs.length) $('#ph').innerHTML = `<div class="card"><h3>사진</h3><div class="photo-grid">${imgs.map(p => `<div class="photo-slot"><img src="${p.data}" alt="">${esc(p.view)}</div>`).join('')}</div></div>`;
+    const prev = results.bySubject(r.subjectId).find(x => x.moduleId === r.moduleId && x.time < r.time && x.photoIds?.length);
+    const pimgs = [];
+    if (prev) for (const id of prev.photoIds) { try { const p = await photos.get(id); if (p) pimgs.push(p); } catch (e) {} }
+    if (imgs.length) $('#ph').innerHTML = `<div class="card"><h3>사진${pimgs.length ? ' · 이전 기록과 비교' : ''}</h3>${pimgs.length ? `<div class="grid g2"><div><div class="muted" style="margin-bottom:6px">이전 ${fmtDate(prev.time)}</div><div class="photo-grid" style="grid-template-columns:1fr">${pimgs.map(p => `<div class="photo-slot"><img src="${p.data}" alt="">${esc(p.view)}</div>`).join('')}</div></div><div><div class="muted" style="margin-bottom:6px">이번 ${fmtDate(r.time)}</div><div class="photo-grid" style="grid-template-columns:1fr">${imgs.map(p => `<div class="photo-slot"><img src="${p.data}" alt="">${esc(p.view)}</div>`).join('')}</div></div></div>` : `<div class="photo-grid">${imgs.map(p => `<div class="photo-slot"><img src="${p.data}" alt="">${esc(p.view)}</div>`).join('')}</div>`}</div>`;
   }
 }
 
@@ -250,7 +254,7 @@ function mapView() {
     ${(() => { const c = composites(s); return c.length ? `<div class="sechead"><h3>학과 통합 지표</h3></div><div class="card">${c.map(x => `<div class="list"><div class="it">${domIcon(x.domain, 'sm')}<div class="grow"><div class="ttl">${x.name} <span style="font-weight:700">${esc(x.value)}</span></div><div class="sub">${esc(x.text)}</div><div class="sub" style="font-size:12px;opacity:.7">${esc(x.src)}</div></div>${badge(x.level)}</div></div>`).join('')}</div>` : ''; })()}
     <div class="sechead"><h3>영역별 상태</h3></div>
     <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr))">${order.map(d => { const o = ds[d]; return `<div class="dom"><div class="hd">${domIcon(d, 'sm')}<span class="n">${DOMAINS[d].name}</span>${badge(o.level)}</div><div class="s">${o.flags.length ? o.flags.filter(f => f.level !== 'ok' || o.level === 'ok').slice(0, 3).map(f => esc(f.text)).join('<br>') : '아직 평가하지 않았습니다'}</div><div class="icf">ICF ${DOMAINS[d].icf}</div></div>`; }).join('')}</div>
-    <a class="btn primary block" href="#/plan" style="margin-top:14px">맞춤계획 만들기</a></div>`;
+    <div class="row" style="margin-top:14px"><a class="btn ghost" href="#/summary">통합 결과지</a><a class="btn primary" href="#/plan">맞춤계획 만들기</a></div></div>`;
 }
 
 
@@ -428,7 +432,10 @@ function reportData() {
   const sensorN = rs.filter(r => MOD[r.moduleId]?.kind === 'sensor').length;
   const comp = { sppbLow: 0, sppbN: 0, sarco: 0, sarcoN: 0, fallHigh: 0, fallN: 0 };
   subs.forEach(s => composites(s).forEach(c => { if (c.name.startsWith('SPPB') && c.level !== 'note') { comp.sppbN++; if (c.level !== 'ok') comp.sppbLow++; } if (c.name.startsWith('근감소') && c.level !== 'note') { comp.sarcoN++; if (c.level !== 'ok') comp.sarco++; } if (c.name.startsWith('낙상')) { comp.fallN++; if (c.level === 'risk') comp.fallHigh++; } }));
-  return { comp, rs, subs, ps, byAge, byDept, byMod, dom, items, referrals, followed, sensorN, depts: Object.values(byDept).filter(Boolean).length };
+  const byAssessor = {};
+  rs.forEach(r => { const k = (r.assessor || '미입력') + '|' + (r.dept || '') + '|' + (r.role || ''); byAssessor[k] = byAssessor[k] || { n: 0, ok: 0, subs: new Set() }; byAssessor[k].n++; if (r.approved) byAssessor[k].ok++; byAssessor[k].subs.add(r.subjectId); });
+  const approved = rs.filter(r => r.approved).length;
+  return { byAssessor, approved, comp, rs, subs, ps, byAge, byDept, byMod, dom, items, referrals, followed, sensorN, depts: Object.values(byDept).filter(Boolean).length };
 }
 
 function reportView() {
@@ -439,6 +446,8 @@ function reportView() {
     <div class="grid g3"><div class="kpi"><div class="k">참여 주민</div><div class="v">${d.subs.length}<small>명</small></div></div><div class="kpi"><div class="k">평가</div><div class="v">${d.rs.length}<small>건</small></div></div><div class="kpi"><div class="k">휴대폰 측정</div><div class="v">${d.sensorN}<small>건</small></div></div>
     <div class="kpi"><div class="k">참여 학과</div><div class="v">${d.depts}<small>개</small></div></div><div class="kpi"><div class="k">케어플랜(확정)</div><div class="v">${d.ps.length}<small>(${d.ps.filter(p => p.confirmed).length})</small></div></div><div class="kpi"><div class="k">외부 의뢰</div><div class="v">${d.referrals}<small>건</small></div></div></div>
     <div class="kpi" style="margin-top:10px"><div class="k">계획 후 재평가 완료율</div><div class="v">${d.items.length ? Math.round(d.followed / d.items.length * 100) : 0}<small>% (${d.followed}/${d.items.length})</small></div></div>
+    <div class="kpi" style="margin-top:10px"><div class="k">지도교수 승인 결과</div><div class="v">${d.rs.length ? Math.round(d.approved / d.rs.length * 100) : 0}<small>% (${d.approved}/${d.rs.length})</small></div></div>
+    <div class="sechead"><h3>평가자별 실습 실적</h3><a href="#/review">승인하기</a></div><div class="card scroll"><table class="t"><tr><th>평가자</th><th>학과</th><th>주민</th><th>평가</th><th>승인</th></tr>${Object.entries(d.byAssessor).sort((a, b) => b[1].n - a[1].n).map(([k, v]) => { const [n, dp, rl] = k.split('|'); return `<tr><td>${esc(n)}${rl === 'faculty' ? ' <span class="muted">(교수)</span>' : ''}</td><td>${DEPTS[dp] || '-'}</td><td class="n">${v.subs.size}</td><td class="n">${v.n}</td><td class="n">${v.ok}</td></tr>`; }).join('') || '<tr><td colspan="5" class="muted">기록 없음</td></tr>'}</table></div>
     <div class="sechead"><h3>학과 통합 지표</h3></div><div class="card"><div class="grid g3"><div class="kpi"><div class="k">SPPB 9점 이하</div><div class="v">${d.comp.sppbLow}<small>/${d.comp.sppbN}명</small></div></div><div class="kpi"><div class="k">근감소증 가능</div><div class="v">${d.comp.sarco}<small>/${d.comp.sarcoN}명</small></div></div><div class="kpi"><div class="k">낙상 고위험</div><div class="v">${d.comp.fallHigh}<small>/${d.comp.fallN}명</small></div></div></div></div>
     <div class="sechead"><h3>연령대별 참여</h3></div><div class="card"><div class="grid g2">${AGES.map(a => `<div class="kpi"><div class="k">${AGE_LABEL[a]}</div><div class="v">${d.byAge[a]}<small>명</small></div></div>`).join('')}</div></div>
     <div class="sechead"><h3>학과별 평가 건수</h3></div><div class="card">${Object.entries(d.byDept).map(([k, v]) => `<div style="margin:6px 0"><div class="row" style="justify-content:space-between;font-size:13px"><b>${DEPTS[k]}</b><span class="muted">${v}건</span></div><div class="bar" style="margin:4px 0"><i style="width:${v / maxDept * 100}%"></i></div></div>`).join('')}</div>
@@ -508,18 +517,78 @@ function settingsView() {
   view.innerHTML = `<div class="wrap"><div class="eyebrow">설정</div><h1>평가자 정보</h1>
     <div class="card" style="margin-top:14px">
       <label class="field"><span>평가자 이름</span><input class="input" id="as" value="${esc(st.assessor)}"></label>
+      <label class="field"><span>역할</span><select class="input" id="rl"><option value="student" ${st.role === 'student' ? 'selected' : ''}>학생(지도교수 승인 필요)</option><option value="faculty" ${st.role === 'faculty' ? 'selected' : ''}>교수(직접 승인)</option><option value="staff" ${st.role === 'staff' ? 'selected' : ''}>직원·활동가</option></select></label>
+      <label class="field"><span>학번 (학생만, 선택)</span><input class="input" id="sid" value="${esc(st.studentId || '')}"></label>
       <label class="field"><span>소속 학과</span><select class="input" id="dp"><option value="">선택</option>${Object.entries(DEPTS).map(([k, n]) => `<option value="${k}" ${k === st.dept ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
       <label class="field"><span>지도교수</span><input class="input" id="sp" value="${esc(st.supervisor)}"></label>
       <label class="field"><span>기본 활동 거점</span><input class="input" id="si" value="${esc(st.site)}" placeholder="예: 스마트케어빌리지"></label>
       <button class="btn primary block" id="save">저장</button></div>
+    <a class="card row" href="#/review" style="color:inherit">${domIcon('safety')}<div style="flex:1"><b>지도교수 승인</b><div class="muted">학생이 저장한 결과 확인·승인</div></div>${CHEV}</a>
+    <div class="card"><h3>구글 시트 연동 (Apps Script)</h3>
+      <p class="muted">저장할 때마다 대상자·평가·계획·승인 내역을 내 구글 시트로 보냅니다. 설정 방법은 저장소의 apps-script/README를 따릅니다.</p>
+      <label class="field" style="margin-top:10px"><span>웹 앱 URL (https://script.google.com/macros/s/…/exec)</span><input class="input" id="gu" value="${esc(sync.get().url)}" placeholder="https://script.google.com/macros/s/.../exec"></label>
+      <label class="field"><span>보안 토큰 (Apps Script에 설정한 TOKEN과 같게)</span><input class="input" id="gt" value="${esc(sync.get().token)}"></label>
+      <label class="row" style="margin-bottom:8px"><input type="checkbox" id="ga" ${sync.get().auto ? 'checked' : ''}> <span>저장할 때 자동 전송</span></label>
+      <label class="row" style="margin-bottom:8px"><input type="checkbox" id="gp" ${sync.get().photos ? 'checked' : ''}> <span>사진도 구글 드라이브로 전송</span></label>
+      <div class="muted" id="gs" style="margin:8px 0">대기 ${sync.pending()}건 · 마지막 전송 ${sync.get().last ? fmtDate(sync.get().last, true) : '-'}${sync.get().lastError ? ' · 오류: ' + esc(sync.get().lastError) : ''}</div>
+      <div class="row"><button class="btn ghost" id="gsave">저장</button><button class="btn ghost" id="gtest">연결 테스트</button></div>
+      <div class="row" style="margin-top:8px"><button class="btn line" id="gnow">지금 보내기</button><button class="btn line" id="gall">전체 다시 보내기</button></div></div>
     <div class="card"><h3>시력검사 화면 보정</h3><p class="muted">기기를 바꿨으면 다시 보정합니다.</p><button class="btn ghost block" id="cal" style="margin-top:8px">보정 초기화</button></div>
     <div class="card"><h3>데이터 초기화</h3><p class="muted">이 기기의 모든 대상자·평가·계획을 지웁니다. 먼저 성과보고에서 백업하세요.</p><button class="btn danger block" id="wipe" style="margin-top:8px">모두 삭제</button></div>
     <p class="muted">Vital OnCare 시제품 v1.0 · 광주보건대학교 AI대학혁신본부 · 데이터는 이 기기에만 저장됩니다.</p></div>`;
-  $('#save').onclick = () => { settings.set({ assessor: $('#as').value.trim(), dept: $('#dp').value, supervisor: $('#sp').value.trim(), site: $('#si').value.trim() }); toast('저장했습니다'); };
+  $('#save').onclick = () => { settings.set({ assessor: $('#as').value.trim(), role: $('#rl').value, studentId: $('#sid').value.trim(), dept: $('#dp').value, supervisor: $('#sp').value.trim(), site: $('#si').value.trim() }); toast('저장했습니다'); };
+  const gsave = () => sync.set({ url: $('#gu').value.trim(), token: $('#gt').value.trim(), auto: $('#ga').checked, photos: $('#gp').checked });
+  const gstat = () => { const g = sync.get(); $('#gs').textContent = `대기 ${sync.pending()}건 · 마지막 전송 ${g.last ? fmtDate(g.last, true) : '-'}${g.lastError ? ' · 오류: ' + g.lastError : ''}`; };
+  $('#gsave').onclick = () => { gsave(); toast('연동 설정을 저장했습니다'); gstat(); };
+  $('#gtest').onclick = async () => { gsave(); try { const j = await testSync(sync.get().url, sync.get().token); toast(j.ok ? '연결 성공: ' + (j.sheet || '시트') : '연결 실패: ' + (j.error || '')); } catch (e) { toast('연결 실패: URL·배포 권한(모든 사용자)을 확인하세요'); } };
+  $('#gnow').onclick = async () => { gsave(); const r = await flush(); toast(`${r.sent}건 전송`); gstat(); };
+  $('#gall').onclick = async () => { gsave(); enqueueAll(); const r = await flush(); toast(`${r.sent}건 전송`); gstat(); };
   $('#cal').onclick = () => { localStorage.removeItem('oc.calib'); toast('보정을 초기화했습니다'); };
   $('#wipe').onclick = () => { if (confirm('정말 모두 삭제할까요? 되돌릴 수 없습니다.')) { ['oc.subjects', 'oc.results', 'oc.plans', 'oc.current'].forEach(k => localStorage.removeItem(k)); indexedDB.deleteDatabase('vital-oncare'); updateTop(); toast('삭제했습니다'); } };
 }
 
+
+
+/* ---------- review (supervisor approval) ---------- */
+function reviewView() {
+  const st = settings.get();
+  const pending = results.all().filter(r => !r.approved).sort((a, b) => b.time - a.time);
+  view.innerHTML = `<div class="wrap"><div class="eyebrow">지도교수 승인</div><h1>승인 대기 ${pending.length}건</h1>
+    <p class="lead">학생이 저장한 평가 결과를 확인하고 승인합니다. 승인된 결과만 성과 집계의 "승인 건수"에 들어갑니다.</p>
+    <div class="card"><label class="field"><span>승인자(지도교수) 성명</span><input class="input" id="who" value="${esc(st.role === 'faculty' ? st.assessor : st.supervisor || '')}"></label>
+    <button class="btn primary block" id="all" ${pending.length ? '' : 'disabled'}>표시된 결과 모두 승인</button></div>
+    <div class="card list">${pending.map(r => { const s = subjects.get(r.subjectId); return `<div class="it">${MOD[r.moduleId] ? domIcon(modDomain(MOD[r.moduleId]), 'sm') : ''}<a class="grow" href="#/result/${r.id}" style="color:inherit"><div class="ttl">${esc(MOD[r.moduleId]?.title || r.moduleId)} · ${esc(s?.code || '-')}</div><div class="sub">${fmtDate(r.time, true)} · ${esc(r.assessor || '-')}${r.studentId ? ' (' + esc(r.studentId) + ')' : ''} · ${esc(r.summary || '')}</div></a>${badge(maxLevel(r.flags))}<button class="btn ghost" data-ok="${r.id}" style="min-height:34px;padding:4px 12px;font-size:14px">승인</button></div>`; }).join('') || '<p class="muted">승인 대기 결과가 없습니다.</p>'}</div></div>`;
+  const approve = ids => { const who = $('#who').value.trim(); if (!who) { toast('승인자 성명을 입력해 주세요'); return; } ids.forEach(id => results.update(id, { approved: true, approvedBy: who, approvedAt: Date.now() })); toast(`${ids.length}건 승인했습니다`); reviewView(); };
+  $$('[data-ok]').forEach(b => b.onclick = () => approve([b.dataset.ok]));
+  $('#all').onclick = () => approve(pending.map(r => r.id));
+}
+
+/* ---------- integrated summary (printable) ---------- */
+function summaryView() {
+  const s = curSubject();
+  if (!s) return needSubject('통합 결과지');
+  const ctx = ctxOf(s), ds = domainState(s.id), comp = composites(s), latest = latestByModule(s.id), p = plans.bySubject(s.id)[0], st = settings.get();
+  const rs = Object.values(latest).sort((a, b) => (MOD[a.moduleId]?.domains[0] || '').localeCompare(MOD[b.moduleId]?.domains[0] || ''));
+  const refs = rs.flatMap(r => (r.flags || []).filter(f => f.level === 'risk').map(f => ({ ...f, m: MOD[r.moduleId]?.title })));
+  const doms = Object.keys(DOMAINS).filter(d => ds[d].level !== 'none');
+  const tops = [...new Set(doms.filter(d => ds[d].level === 'warn' || ds[d].level === 'risk'))].flatMap(topicsFor);
+  const pend = rs.filter(r => !r.approved).length;
+  view.innerHTML = `<div class="wrap">
+    <div class="row noprint" style="margin-top:10px"><button class="btn primary" id="pr">인쇄·PDF 저장</button><button class="btn ghost" id="cp">주민용 요약 복사</button></div>
+    <div class="card" style="margin-top:14px"><div class="eyebrow" style="margin:0">광주보건대학교 GHU 바이탈 온케어</div><h1 style="font-size:28px">통합 건강확인 결과지</h1>
+      <table class="t" style="margin-top:10px"><tr><th>대상자</th><td>${esc(s.code)}${s.name ? ' · ' + esc(s.name) : ''}</td><th>연령·성별</th><td>${ctx.age}세 · ${SEX_LABEL[s.sex]}</td></tr><tr><th>참여 학과</th><td colspan="3">${[...new Set(rs.flatMap(r => MOD[r.moduleId]?.dept || []))].map(d => DEPTS[d]).join(', ') || '-'}</td></tr><tr><th>평가 기간</th><td colspan="3">${rs.length ? fmtDate(Math.min(...rs.map(r => r.time))) + ' ~ ' + fmtDate(Math.max(...rs.map(r => r.time))) : '-'} · 평가 ${rs.length}종</td></tr></table>
+      ${pend ? `<div class="warnbox">지도교수 승인 전 결과 ${pend}건이 포함되어 있습니다.</div>` : ''}</div>
+    ${comp.length ? `<div class="card"><h3>학과 통합 지표</h3><table class="t">${comp.map(c => `<tr><td>${esc(c.name)}</td><td><b>${esc(c.value)}</b><div class="muted" style="font-size:13px">${esc(c.text)}</div></td><td>${badge(c.level)}</td></tr>`).join('')}</table></div>` : ''}
+    <div class="card"><h3>영역별 판정</h3><table class="t">${doms.map(d => `<tr><td style="white-space:nowrap">${DOMAINS[d].name}</td><td style="font-size:14px">${ds[d].flags.filter(f => f.level !== 'ok' || ds[d].level === 'ok').slice(0, 4).map(f => esc(f.text)).join('<br>')}</td><td>${badge(ds[d].level)}</td></tr>`).join('') || '<tr><td class="muted">평가 기록 없음</td></tr>'}</table></div>
+    ${refs.length ? `<div class="card"><h3>의뢰 검토 항목</h3><ul style="padding-left:18px;line-height:1.7">${refs.map(f => `<li>${esc(f.text)} <span class="muted">(${esc(f.m)})</span></li>`).join('')}</ul></div>` : ''}
+    <div class="card"><h3>평가별 결과</h3><table class="t">${rs.map(r => `<tr><td style="white-space:nowrap">${esc(MOD[r.moduleId]?.title || r.moduleId)}</td><td style="font-size:14px">${esc(r.summary || '')}<div class="muted" style="font-size:12px">${fmtDate(r.time)} · ${esc(r.assessor || '-')}${r.approved ? ' · 승인 ' + esc(r.approvedBy || '') : ' · 미승인'}</div></td></tr>`).join('')}</table></div>
+    ${p ? `<div class="card"><h3>맞춤계획 요약</h3><table class="t">${p.items.map(it => `<tr><td style="white-space:nowrap">${DOMAINS[it.domain].name}</td><td style="font-size:14px">${esc(it.goal)}<div class="muted" style="font-size:13px">${esc(it.iv)}${it.referral ? '<br>의뢰: ' + esc(it.refText) : ''}<br>재평가 ${esc(it.due)} · ${DEPTS[it.dept]}</div></td></tr>`).join('')}</table>${p.confirmed ? `<p class="muted" style="margin-top:8px">지도교수 ${esc(p.supervisor)} 확인 (${fmtDate(p.confirmedAt)})</p>` : '<div class="warnbox">계획이 아직 확정되지 않았습니다.</div>'}</div>` : ''}
+    ${tops.length ? `<div class="card"><h3>함께 드리는 안내문</h3><p class="muted">${tops.map(t => esc(t.title)).join(' · ')}</p></div>` : ''}
+    <div class="card"><table class="t"><tr><th>작성</th><td>${esc(st.assessor || '')}</td><th>지도교수</th><td>${esc(p?.supervisor || st.supervisor || '')} (서명)</td></tr></table>
+    <p class="muted" style="margin-top:10px;font-size:13px">본 결과지는 광주보건대학교 보건계열 학과의 지역사회 건강관리·교육 활동 결과이며 의학적 진단이나 건강검진 결과가 아닙니다. 의뢰 검토 항목은 의료기관에서 확인하시기 바랍니다.</p></div></div>`;
+  $('#pr').onclick = () => window.print();
+  $('#cp').onclick = () => copy([`[광주보건대 Vital OnCare 건강확인 결과] ${s.name || s.code} 님`, ''].concat(comp.map(c => `· ${c.name}: ${c.value}`), doms.filter(d => ds[d].level === 'warn' || ds[d].level === 'risk').map(d => `· ${DOMAINS[d].name}: ${LEVELS[ds[d].level].label}`), refs.length ? ['', '병원·기관 확인이 필요한 항목:'].concat(refs.map(f => `- ${f.text}`)) : [], ['', '건강관리 참고용이며 진단이 아닙니다.']).join('\n'));
+}
 
 /* ---------- learn ---------- */
 function learnList() {
@@ -557,6 +626,8 @@ function route() {
   if (a === 'report') return reportView();
   if (a === 'settings') return settingsView();
   if (a === 'learn') return b ? learnView(b) : learnList();
+  if (a === 'review') return reviewView();
+  if (a === 'summary') return summaryView();
   home();
 }
 
@@ -564,6 +635,7 @@ shell();
 window.addEventListener('scroll', () => document.querySelector('.top').classList.toggle('scrolled', scrollY > 4), { passive: true });
 $('#subChip').onclick = () => location.hash = '#/subjects';
 window.addEventListener('hashchange', route);
+setTimeout(() => { if (sync.get().url && sync.get().auto) flush().catch(() => {}); }, 2000);
 route();
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

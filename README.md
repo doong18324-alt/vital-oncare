@@ -24,11 +24,15 @@ GitHub 저장소 Settings > Pages > Source를 `main` / `root`로 지정하면 `h
 - `index.html`, `css/app.css` 화면 틀
 - `js/app.js` 라우터와 5단계 화면, 대상자 관리, 성과 양식 자동 작성
 - `js/catalog.js` 학과, 영역(ICF), 평가 모듈 목록, 맞춤계획 템플릿
-- `js/forms.js` 문진·입력형 28개 도구와 판정 규칙
-- `js/learn.js` 주민 교육 안내문 17종
-- `js/mods/*.js` 휴대폰 측정·기록·운동처방 20개 모듈 (동작 센서, 카메라, 화면, 터치, 이어폰)
+- `js/forms.js` 문진·입력형 34개 도구와 판정 규칙
+- `js/learn.js` 주민 교육 안내문 19종
+- `js/mods/*.js` 휴대폰 측정·기록·운동처방 등 35개 모듈 (동작 센서, 카메라, 화면, 터치, 이어폰)
 - `js/dsp.js` 신호처리 (FFT, POS rPPG, HRV, 흔들림 지표)
 - `js/store.js` 기기 내 저장 (localStorage, 사진은 IndexedDB)
+
+## 구글 시트 연동
+
+`apps-script/README.md`를 따라 Apps Script 웹 앱을 배포하고, 앱 설정에서 URL과 TOKEN을 넣으면 대상자·평가결과·맞춤계획·승인 내역(선택 시 사진)이 시트로 자동 전송됩니다.
 
 ## 주의
 

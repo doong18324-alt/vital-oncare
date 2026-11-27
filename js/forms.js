@@ -42,6 +42,18 @@ const DEV = {
 const GAD = ['초조하거나 불안하거나 조마조마하게 느낀다', '걱정하는 것을 멈추거나 조절할 수가 없다', '여러 가지 것들에 대해 걱정을 너무 많이 한다', '편하게 있기가 어렵다', '너무 안절부절못해서 가만히 있기가 힘들다', '쉽게 짜증이 나거나 쉽게 성을 내게 된다', '마치 끔찍한 일이 생길 것처럼 두렵게 느껴진다'];
 const SLEEP_NEED = { child: [9, 12], teen: [8, 10], adult: [7, 9], older: [7, 8] };
 
+
+const SFT_AGE = [60, 65, 70, 75, 80, 85, 90];
+const SFT = {
+  arm: { M: [[16, 22], [15, 21], [14, 21], [13, 19], [13, 19], [11, 17], [10, 14]], F: [[13, 19], [12, 18], [12, 17], [11, 17], [10, 16], [10, 15], [8, 13]] },
+  step: { M: [[87, 115], [86, 116], [80, 110], [73, 109], [71, 103], [59, 91], [52, 86]], F: [[75, 107], [73, 107], [68, 101], [68, 100], [60, 90], [55, 85], [44, 72]] },
+  sr: { M: [[-2.5, 4.0], [-3.0, 3.0], [-3.0, 3.0], [-4.0, 2.0], [-5.5, 1.5], [-5.5, 0.5], [-6.5, -0.5]], F: [[-0.5, 5.0], [-0.5, 4.5], [-1.0, 4.0], [-1.5, 3.5], [-2.0, 3.0], [-2.5, 2.5], [-4.5, 1.0]] },
+  bs: { M: [[-6.5, 0.0], [-7.5, -1.0], [-8.0, -1.0], [-9.0, -2.0], [-9.5, -2.0], [-10.0, -3.0], [-10.5, -4.0]], F: [[-3.0, 1.5], [-3.5, 1.5], [-4.0, 1.0], [-5.0, 0.5], [-5.5, 0.0], [-7.0, -1.0], [-8.0, -1.0]] },
+  ug: { M: [[5.6, 3.8], [5.7, 4.3], [6.0, 4.2], [7.2, 4.6], [7.6, 5.2], [8.9, 5.3], [10.0, 6.2]], F: [[6.0, 4.4], [6.4, 4.8], [7.1, 4.9], [7.4, 5.2], [8.7, 5.7], [9.6, 6.2], [11.5, 7.3]] }
+};
+const sftRange = (k, age, sex) => { if (age == null || age < 60 || !SFT[k][sex]) return null; let i = 0; SFT_AGE.forEach((a, j) => { if (age >= a) i = j; }); return SFT[k][sex][i]; };
+const DOSE = [['xr', '일반 X선(가슴·팔다리)', 0.05], ['dental', '치과 파노라마', 0.01], ['mammo', '유방촬영', 0.4], ['dxa', '골밀도(DXA)', 0.001], ['cthead', '머리 CT', 2], ['ctchest', '가슴 CT', 7], ['ctabd', '배·골반 CT', 8], ['fluoro', '위장조영(바륨)', 6]];
+
 export const FORMS = {
   intake: {
     items: ctx => INTAKE_ITEMS.filter(i => i.ages.includes(ctx.group)).map(i => yn(i.id, i.label)),
@@ -56,6 +68,74 @@ export const FORMS = {
     }
   },
 
+
+
+  sft: {
+    items: () => [num('arm', '30초 팔 굽히기 횟수(남 3.6kg, 여 2.3kg 아령)', '회', 0, 60), num('step', '2분 제자리 걷기 횟수(무릎을 무릎과 엉덩이 중간 높이까지, 오른쪽 기준)', '회', 0, 200), num('sr', '의자 앉아 윗몸 앞으로 굽히기(손끝~발끝, 못 미치면 음수)', 'cm', -50, 40, 0.5), num('bs', '등 뒤로 손 맞닿기(손끝 사이, 겹치면 양수)', 'cm', -60, 30, 0.5), num('ug', '2.44m 왕복 걷기(8-Foot Up-and-Go)', '초', 2, 60, 0.1)],
+    intro: 'Senior Fitness Test(Rikli & Jones) 나머지 5항목입니다. 30초 의자 일어서기는 "의자 일어서기" 항목에서 측정합니다. 판정은 미국 노인 규준의 정상 범위(25~75백분위)이며 60세 이상만 적용합니다.',
+    score(a, ctx) {
+      const flags = [], lab = { arm: '팔 굽히기', step: '2분 제자리 걷기', sr: '앉아 윗몸 굽히기', bs: '등 뒤 손 맞닿기', ug: '2.44m 왕복' };
+      const inch = { sr: a.sr / 2.54, bs: a.bs / 2.54 };
+      for (const k of ['arm', 'step', 'sr', 'bs', 'ug']) {
+        const r = sftRange(k, ctx.age, ctx.sex), v = k === 'sr' || k === 'bs' ? inch[k] : a[k];
+        if (!r) { flags.push(F(k === 'sr' || k === 'bs' ? 'pain' : 'strength', 'note', `${lab[k]} ${a[k]}`)); continue; }
+        const below = k === 'ug' ? v > r[0] : v < r[0];
+        flags.push(F(k === 'sr' || k === 'bs' ? 'pain' : k === 'ug' ? 'mobility' : 'strength', below ? 'warn' : 'ok', `${lab[k]} ${a[k]}${k === 'sr' || k === 'bs' ? 'cm' : k === 'ug' ? '초' : '회'}${below ? ' (정상 범위 미만)' : ''}`));
+      }
+      return { metrics: { arm: a.arm, step: a.step, sr: a.sr, bs: a.bs, ug: a.ug }, flags, summary: `팔 ${a.arm}회, 제자리걷기 ${a.step}회, 굽히기 ${a.sr}cm, 손닿기 ${a.bs}cm, 왕복 ${a.ug}초` };
+    }
+  },
+
+  plaque: {
+    items: () => [num('teeth', '검사한 치아 수', '개', 1, 32), num('surf', '치태가 착색된 치면 수(치아당 근심·원심·협측·설측 4면)', '면', 0, 128), ch('agent', '착색제 사용', [['사용', 1], ['미사용(육안)', 0]])],
+    intro: "O'Leary 치태지수(PCR)입니다. 치태 착색제를 바른 뒤 물로 헹구고, 착색된 면을 셉니다.",
+    score(a) {
+      const pcr = Math.min(100, Math.round(a.surf / (a.teeth * 4) * 100));
+      return { metrics: { pcr }, flags: [F('oral', pcr <= 20 ? 'ok' : pcr <= 40 ? 'warn' : 'risk', `치태지수 ${pcr}% (20% 이하 목표)`)], summary: `PCR ${pcr}%` };
+    }
+  },
+
+  visfield: {
+    items: () => ['R', 'L'].flatMap(e => [['ST', '위·귀쪽'], ['SN', '위·코쪽'], ['IT', '아래·귀쪽'], ['IN', '아래·코쪽']].map(([q, n]) => ch(e + q, `${e === 'R' ? '오른눈' : '왼눈'} ${n} 사분면: 손가락 개수를 맞히는가`, [['맞힘', 1], ['못 맞힘', 0]]))),
+    intro: '대면 시야검사입니다. 검사자와 대상자가 1m 떨어져 마주 앉아 서로 반대쪽 눈을 가리고, 대상자는 검사자의 코를 봅니다. 검사자는 각 사분면 가장자리와 중심 사이에서 손가락 1·2·5개를 보여 줍니다.',
+    score(a) {
+      const miss = Object.entries(a).filter(([, v]) => v === 0).map(([k]) => k);
+      return { metrics: { missed: miss.length }, flags: [F('sensory', miss.length ? 'risk' : 'ok', miss.length ? `시야 결손 의심 ${miss.length}개 사분면, 안과 시야검사 의뢰` : '대면 시야 이상 없음')], summary: miss.length ? `시야 결손 의심 ${miss.length}곳` : '시야 이상 없음' };
+    }
+  },
+
+  nearpoint: {
+    items: () => [num('npa', '조절근점: 작은 글씨가 처음 흐려지는 거리(눈~글씨)', 'cm', 3, 100, 0.5), num('npc', '폭주근점: 펜 끝이 두 개로 보이는 거리(코~펜)', 'cm', 0, 40, 0.5, '모르면 비워 두기', true)],
+    intro: '평소 안경을 끼고, 신문 정도 작은 글씨 카드를 눈앞 40cm에서 천천히 가까이 가져오며 처음 흐려지는 거리를 줄자로 잽니다. 이어서 펜 끝을 코 쪽으로 가져오며 두 개로 보이는 거리를 잽니다.',
+    score(a, ctx) {
+      const amp = round(100 / a.npa, 1), min = round(Math.max(0, 15 - 0.25 * ctx.age), 1), flags = [];
+      if (ctx.age >= 45) flags.push(F('sensory', amp < 2 ? 'warn' : 'note', `조절력 ${amp}D (노안 범위${amp < 2 ? ', 근용 안경 점검 권장' : ''})`));
+      else flags.push(F('sensory', amp < min - 2 ? 'warn' : 'ok', `조절력 ${amp}D (연령 최소 기대치 ${min}D)${amp < min - 2 ? ', 조절 부족 의심' : ''}`));
+      if (a.npc != null) flags.push(F('sensory', a.npc > 6 ? 'warn' : 'ok', `폭주근점 ${a.npc}cm${a.npc > 6 ? ' (6cm 초과: 폭주 부족 의심)' : ''}`));
+      return { metrics: { amp, npa: a.npa, npc: a.npc ?? null }, flags, summary: `조절력 ${amp}D${a.npc != null ? `, 폭주근점 ${a.npc}cm` : ''}` };
+    }
+  },
+
+  bmd: {
+    items: () => [ch('site', '측정 부위', [['요추', 'spine'], ['대퇴골 경부', 'neck'], ['대퇴골 전체', 'hip'], ['기타', 'etc']]), num('t', 'T-점수', '', -6, 4, 0.1), num('z', 'Z-점수(50세 미만·폐경 전 여성)', '', -6, 4, 0.1, null, true), ch('rx', '골다공증 약을 먹고 있습니까?', [['아니오', 0], ['예', 1]])],
+    intro: '의료기관 골밀도(DXA) 결과지의 수치를 옮겨 적어 해석합니다.',
+    score(a, ctx) {
+      const flags = [];
+      if (ctx.age < 50 && a.z != null) flags.push(F('nutrition', a.z <= -2 ? 'warn' : 'ok', `Z-점수 ${a.z}${a.z <= -2 ? ' (연령 기대치보다 낮음)' : ''}`));
+      else { const t = a.t; flags.push(F('nutrition', t <= -2.5 ? 'risk' : t < -1 ? 'warn' : 'ok', `T-점수 ${t}: ${t <= -2.5 ? '골다공증' : t < -1 ? '골감소증' : '정상'} (WHO 기준)`)); }
+      if (a.t <= -2.5 && !a.rx) flags.push(F('nutrition', 'risk', '골다공증 범위인데 치료 중이 아님, 의료기관 상담 권장'));
+      return { metrics: { t: a.t, z: a.z ?? null, rx: a.rx }, flags, summary: `골밀도 T ${a.t}` };
+    }
+  },
+
+  dose: {
+    items: () => DOSE.map(([id, l]) => num(id, `최근 1년 ${l} 횟수`, '회', 0, 50, 1, null, true)),
+    intro: '최근 1년 영상검사 횟수로 대략적인 유효선량을 계산해 설명합니다. 선량은 검사·장비마다 크게 다른 대표값(mSv)입니다. 필요한 의료 방사선은 위험보다 이득이 크므로 검사를 피하라는 뜻이 아닙니다.',
+    score(a) {
+      const total = round(DOSE.reduce((s, [id, , d]) => s + (a[id] || 0) * d, 0), 2), n = DOSE.reduce((s, [id]) => s + (a[id] || 0), 0);
+      return { metrics: { total, exams: n }, flags: [F('safety', 'note', `최근 1년 영상검사 ${n}회, 추정 유효선량 약 ${total} mSv (자연방사선 연간 약 3mSv 수준과 비교 설명)`)], summary: `영상검사 ${n}회, 약 ${total} mSv` };
+    }
+  },
 
   adl: {
     items: () => [['bath', '목욕(몸 씻기)'], ['dress', '옷 입고 벗기'], ['toilet', '화장실 가서 뒤처리하기'], ['transfer', '침대·의자에서 옮겨 앉기'], ['contin', '대소변 조절(실수하지 않기)'], ['feed', '식사하기(음식을 입에 넣기)']].map(([id, l]) => ch(id, l, IND)),
