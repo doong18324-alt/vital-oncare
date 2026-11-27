@@ -521,9 +521,9 @@ function settingsView() {
   const st = settings.get();
   view.innerHTML = `<div class="wrap"><div class="eyebrow">설정</div><h1>설정</h1>
     <div class="card" id="syncCard" style="margin-top:14px"><h3>구글 시트 연동 · 데이터 보내기</h3>
-      <p class="muted">저장할 때마다 대상자·평가·계획·승인 내역을 내 구글 시트로 보냅니다. 설정 방법은 저장소의 apps-script/README를 따릅니다.</p>
+      <p class="muted">기본으로 온케어 구글 시트에 자동 연결되어, 저장할 때마다 대상자·평가·계획·승인 내역이 전송됩니다. 다른 시트를 쓰려면 URL을 바꿉니다.</p>
       <label class="field" style="margin-top:10px"><span>웹 앱 URL (https://script.google.com/macros/s/…/exec)</span><input class="input" id="gu" value="${esc(sync.get().url)}" placeholder="https://script.google.com/macros/s/.../exec"></label>
-      <label class="field"><span>보안 토큰 (Apps Script에 설정한 TOKEN과 같게)</span><input class="input" id="gt" value="${esc(sync.get().token)}"></label>
+      <label class="field"><span>보안 토큰 (선택, 다른 시트를 쓸 때만)</span><input class="input" id="gt" value="${esc(sync.get().token)}"></label>
       <label class="row" style="margin-bottom:8px"><input type="checkbox" id="ga" ${sync.get().auto ? 'checked' : ''}> <span>저장할 때 자동 전송</span></label>
       <label class="row" style="margin-bottom:8px"><input type="checkbox" id="gp" ${sync.get().photos ? 'checked' : ''}> <span>사진도 구글 드라이브로 전송</span></label>
       <div class="muted" id="gs" style="margin:8px 0">대기 ${sync.pending()}건 · 마지막 전송 ${sync.get().last ? fmtDate(sync.get().last, true) : '-'}${sync.get().lastError ? ' · 오류: ' + esc(sync.get().lastError) : ''}</div>
@@ -661,7 +661,10 @@ shell();
 window.addEventListener('scroll', () => document.querySelector('.top').classList.toggle('scrolled', scrollY > 4), { passive: true });
 $('#subChip').onclick = () => location.hash = '#/subjects';
 window.addEventListener('hashchange', route);
-setTimeout(() => { if (sync.get().url && sync.get().auto) flush().catch(() => {}); }, 2000);
+setTimeout(() => {
+  if (!localStorage.getItem('oc.syncInit')) { localStorage.setItem('oc.syncInit', '1'); enqueueAll(); }
+  if (sync.get().url && sync.get().auto) flush().then(() => { if (!location.hash || location.hash === '#/home') home(); }).catch(() => {});
+}, 1500);
 route();
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

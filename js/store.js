@@ -125,8 +125,10 @@ export function importAll(data, merge = true) {
 }
 
 /* ---------- Google Apps Script sync ---------- */
+// 기본 저장처: 광주보건대 온케어 구글 시트(VitalOnCare_DB) 수신 웹 앱. 설정에서 다른 시트로 바꿀 수 있습니다.
+const DEFAULT_SHEET_URL = 'https://script.google.com/macros/s/AKfycbwrucnseeS3eWrXXztyXH4xT010MJ74qPPoaBZlCS_VKaiJHAieMOZl2p7cL12f4RHw/exec';
 export const sync = {
-  get: () => ({ url: '', token: '', auto: true, photos: true, last: null, lastError: '', ...read(K.sync, {}) }),
+  get: () => { const v = { url: '', token: '', auto: true, photos: true, last: null, lastError: '', ...read(K.sync, {}) }; if (!v.url) v.url = DEFAULT_SHEET_URL; return v; },
   set: v => write(K.sync, { ...sync.get(), ...v }),
   pending: () => read(K.outbox, []).length
 };

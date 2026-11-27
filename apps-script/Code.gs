@@ -33,7 +33,10 @@ function doPost(e) {
   let body;
   try { body = JSON.parse(e.postData.contents); } catch (err) { return out({ ok: false, error: 'bad json' }); }
   const token = PropertiesService.getScriptProperties().getProperty('TOKEN');
-  if (token && body.token !== token) return out({ ok: false, error: 'token mismatch' });
+  // 앱 기본 연결은 토큰 없이 앱 표식(app)만 보냅니다. 토큰을 넣은 기기는 토큰이 맞아야 합니다.
+  if (body.app !== 'vital-oncare') return out({ ok: false, error: 'unknown app' });
+  if (token && body.token && body.token !== token) return out({ ok: false, error: 'token mismatch' });
+  if ((body.items || []).length > 30) return out({ ok: false, error: 'too many items' });
   if (body.ping) return out({ ok: true, sheet: SpreadsheetApp.getActive().getName() });
   const lock = LockService.getScriptLock();
   lock.waitLock(25000);
