@@ -15,7 +15,9 @@ export const DOMAINS = {
   cognition: { name: '인지', icf: 'b144 기억, b164 고위인지' },
   mood: { name: '정서', icf: 'b152 정서기능' },
   activity: { name: '신체활동·생활습관', icf: 'd570 건강관리' },
-  safety: { name: '안전·응급대비', icf: 'e155 주거환경, d570' }
+  safety: { name: '안전·응급대비', icf: 'e155 주거환경, d570' },
+  function: { name: '일상생활 기능', icf: 'd5 자기관리, d6 가정생활' },
+  development: { name: '성장·발달', icf: 'ICF-CY d1 학습, d3 의사소통, d4 이동' }
 };
 
 const P = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
@@ -32,6 +34,9 @@ export const DOMAIN_STYLE = {
   cognition: { c: 'linear-gradient(180deg,#7d7aff,#5856d6)', i: P('<path d="M9 18h6M10 21.5h4M12 2.5a6.5 6.5 0 0 0-4 11.6c.8.6 1 1.4 1 2.4h6c0-1 .2-1.8 1-2.4a6.5 6.5 0 0 0-4-11.6z"/>') },
   mood: { c: 'linear-gradient(180deg,#e4a2ff,#bf5af2)', i: P('<circle cx="12" cy="12" r="9"/><path d="M8 14.5s1.5 2 4 2 4-2 4-2M9 9.5h.01M15 9.5h.01"/>') },
   activity: { c: 'linear-gradient(180deg,#ff9f45,#ff5e3a)', i: P('<path d="M12 2.5c.8 3.8 5 5.8 5 10.5a5 5 0 0 1-10 0c0-2.6 1.6-3.8 2-6.5 1 .8 1.8 2 2.3 3.5.6-2.3.9-4.8.7-7.5z"/>') },
+  function: { c: 'linear-gradient(180deg,#5ee0d6,#00a7a0)', i: P('<path d="M3 11.5L12 4l9 7.5"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5h4v5"/>') },
+  development: { c: 'linear-gradient(180deg,#ffd60a,#ffb800)', i: P('<circle cx="12" cy="6" r="2.6"/><path d="M12 9v6M8 11.5h8M9.5 21l2.5-6 2.5 6"/><path d="M4 21h16"/>') },
+  exercise: { c: 'linear-gradient(180deg,#5ac8fa,#34c759)', i: P('<circle cx="15" cy="4.5" r="2"/><path d="M5 21l4-6 3 2 1-5 4 3h3M9 9l3-2 2 2"/>') },
   safety: { c: 'linear-gradient(180deg,#a2a2a8,#636366)', i: P('<path d="M12 2.5l8 3v6c0 5-3.5 8.8-8 10.5-4.5-1.7-8-5.5-8-10.5v-6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>') }
 };
 export const domIcon = (d, size = '') => { const s = DOMAIN_STYLE[d] || DOMAIN_STYLE.intake; return `<span class="ico ${size}" style="background:${s.c}">${s.i}</span>`; };
@@ -54,6 +59,15 @@ export const MODULES = [
   { id: 'frail', title: '노쇠 선별(FRAIL)', desc: '피로, 계단, 보행, 질병 수, 체중 감소 5문항', dept: ['sep', 'nur'], domains: ['strength', 'mobility'], ages: ADULTUP, kind: 'form', min: 2, sensor: '문진', key: { m: 'score', label: 'FRAIL 점수', unit: '점', better: 'lower' } },
   { id: 'activity', title: '신체활동', desc: '주간 중강도 이상 활동과 앉아 있는 시간', dept: ['sep'], domains: ['activity'], ages: ALL, kind: 'form', min: 2, sensor: '문진', key: { m: 'mvpa', label: '주간 활동', unit: '분', better: 'higher' } },
 
+  { id: 'exrx', title: '맞춤 운동처방', desc: '기능 수준을 나누고 운동 프로그램과 음성 안내 세션을 제공합니다', dept: ['sep', 'pt'], domains: ['activity'], ages: ALL, kind: 'sensor', min: 5, sensor: '처방·세션', icon: 'exercise' },
+  { id: 'adl', title: '일상생활 기능(ADL)', desc: '목욕, 옷 입기, 화장실, 이동, 배변, 식사 6항목', dept: ['nur', 'pt'], domains: ['function'], ages: ADULTUP, kind: 'form', min: 2, sensor: '문진', key: { m: 'score', label: 'ADL 자립', unit: '/6', better: 'higher' } },
+  { id: 'iadl', title: '도구적 일상생활(IADL)', desc: '전화, 장보기, 식사 준비, 집안일, 교통, 약, 돈 관리', dept: ['nur', 'sep'], domains: ['function'], ages: ADULTUP, kind: 'form', min: 3, sensor: '문진', key: { m: 'score', label: 'IADL 자립', unit: '/8', better: 'higher' } },
+  { id: 'dev', title: '영유아 발달 이정표', desc: '월령별 대근육·소근육·언어·사회성 이정표 확인', dept: ['nur'], domains: ['development'], ages: ['child'], kind: 'form', min: 3, sensor: '보호자 문진' },
+  { id: 'sleep', title: '수면', desc: '수면 시간, 잠들기, 깨는 횟수, 낮 졸림, 코골이', dept: ['nur'], domains: ['activity'], ages: ALL, kind: 'form', min: 2, sensor: '문진' },
+  { id: 'audit', title: '음주(AUDIT-C)', desc: '음주 빈도, 양, 폭음 빈도 3문항', dept: ['nur'], domains: ['activity'], ages: ADULTUP, kind: 'form', min: 1, sensor: '문진', key: { m: 'score', label: 'AUDIT-C', unit: '점', better: 'lower' } },
+  { id: 'smoke', title: '흡연', desc: '흡연 상태, 하루 개비 수, 첫 흡연 시간', dept: ['nur', 'dh'], domains: ['activity'], ages: NOCHILD, kind: 'form', min: 1, sensor: '문진' },
+  { id: 'gad7', title: '불안 선별(GAD-7)', desc: '최근 2주 불안 증상 7문항', dept: ['nur'], domains: ['mood'], ages: NOCHILD, kind: 'form', min: 2, sensor: '문진', key: { m: 'total', label: 'GAD-7', unit: '점', better: 'lower' } },
+  { id: 'lonely', title: '외로움·사회관계', desc: '외로움 3문항과 사회적 접촉 빈도', dept: ['nur'], domains: ['mood'], ages: NOCHILD, kind: 'form', min: 2, sensor: '문진', key: { m: 'score', label: '외로움', unit: '점', better: 'lower' } },
   { id: 'rppg', title: '얼굴 카메라 맥박', desc: '전면 카메라로 맥박과 심박변이도를 추정합니다', dept: ['nur'], domains: ['cardio'], ages: NOCHILD, kind: 'sensor', min: 1, sensor: '카메라', key: { m: 'hr', label: '맥박', unit: 'bpm', better: 'none' } },
   { id: 'finger', title: '손가락 카메라 맥박', desc: '후면 카메라와 플래시에 손가락을 대고 측정합니다', dept: ['nur'], domains: ['cardio'], ages: NOCHILD, kind: 'sensor', min: 1, sensor: '카메라', key: { m: 'hr', label: '맥박', unit: 'bpm', better: 'none' } },
   { id: 'vitals', title: '활력징후', desc: '혈압, 맥박, 체온, 산소포화도 측정값 기록', dept: ['nur'], domains: ['cardio'], ages: ALL, kind: 'form', min: 3, sensor: '입력', key: { m: 'sbp', label: '수축기혈압', unit: 'mmHg', better: 'lower' } },
@@ -100,6 +114,8 @@ export const PLAN_TEMPLATES = {
   cognition: { dept: 'nur', goal: '인지 상태를 확인하고 정밀검사 연계를 결정한다', iv: '인지 자극 활동 안내, 보호자 교육, 치매안심센터 안내', ref: 'Mini-Cog 3점 미만이면 치매안심센터 또는 의료기관 정밀검사 의뢰', weeks: { warn: 24, risk: 4 } },
   mood: { dept: 'nur', goal: '정서 상태를 확인하고 필요한 지원에 연결한다', iv: '정서 지지, 사회 활동 연계, 정신건강복지센터 안내', ref: 'PHQ-9 10점 이상이면 정신건강복지센터 연계, 9번 문항 양성이면 즉시 안전 확인과 자살예방상담전화 109 안내', weeks: { warn: 8, risk: 2 } },
   activity: { dept: 'sep', goal: '권장 신체활동량을 달성한다', iv: '개인 맞춤 운동처방, 걷기 목표 설정, 좌식 시간 줄이기', ref: '운동 중 흉통·호흡곤란이 있으면 운동 전 의료기관 확인', weeks: { warn: 12, risk: 8 } },
+  function: { dept: 'nur', goal: '일상생활 자립도를 유지하고 필요한 돌봄을 연결한다', iv: '자립이 어려운 동작별 보조 방법 교육, 보조기구 안내, 기능 운동(시니어운동처방 연계)', ref: 'ADL 의존이 새로 생겼거나 혼자 생활이 어려우면 통합돌봄 창구(읍면동)·장기요양 등급 신청 안내', weeks: { warn: 12, risk: 4 } },
+  development: { dept: 'nur', goal: '발달 지연 가능성을 확인하고 정밀 선별에 연결한다', iv: '연령별 발달 놀이 안내, 보호자 상담, 영유아건강검진 일정 확인', ref: '발달 이정표 미달 항목이 있으면 영유아건강검진 발달선별검사(K-DST) 또는 소아청소년과 상담 권장', weeks: { warn: 12, risk: 4 } },
   safety: { dept: 'emt', goal: '가정 내 위험 요인을 줄이고 응급 대응 능력을 높인다', iv: '가정 환경 개선 안내, 비상연락망 정리, 심폐소생술 교육, 복약 정리', ref: '다약제 10종 이상 또는 복약 혼란이 있으면 의료기관·약국 복약 검토 의뢰', weeks: { warn: 12, risk: 4 } }
 };
 

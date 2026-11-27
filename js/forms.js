@@ -29,6 +29,19 @@ const PHQ_OPT = [['전혀 없음', 0], ['며칠 동안', 1], ['일주일 이상'
 const RJ = { M: [[60, 14], [65, 12], [70, 12], [75, 11], [80, 10], [85, 8], [90, 7]], F: [[60, 12], [65, 11], [70, 10], [75, 10], [80, 9], [85, 8], [90, 4]] };
 export const cst30Cut = (age, sex) => { if (age == null || age < 60 || !RJ[sex]) return null; let c = null; for (const [a, v] of RJ[sex]) if (age >= a) c = v; return c; };
 
+
+const IND = [['혼자 할 수 있음', 1], ['도움이 필요함', 0]];
+const DEV = {
+  12: ['붙잡고 일어서거나 가구를 잡고 옆으로 걷는다', '손을 흔들어 "안녕"을 한다', '엄마·아빠 등 특정 사람을 부르는 말을 한다', '엄지와 검지로 작은 물건을 집는다', '이름을 부르면 쳐다본다'],
+  18: ['붙잡지 않고 혼자 걷는다', '엄마·아빠 말고 3개 이상의 단어를 말한다', '보여 주고 싶은 것을 손가락으로 가리킨다', '크레용으로 끄적인다', '숟가락이나 컵을 쓰려고 한다'],
+  24: ['공을 발로 찬다', '뛰어다닌다', '두 단어를 이어 말한다(예: "우유 더")', '그림책에서 물어보는 것을 가리킨다', '다른 아이가 울면 쳐다보거나 관심을 보인다'],
+  36: ['두세 번 주고받는 대화를 한다', '물으면 자기 이름을 말한다', '보여 주면 동그라미를 따라 그린다', '뜨겁다고 주의를 주면 피한다', '혼자 옷을 일부 입는다'],
+  48: ['큰 공을 대부분 받는다', '네 단어 이상 문장으로 말한다', '색깔 몇 가지의 이름을 말한다', '몸 부위가 셋 이상 있는 사람을 그린다', '음식을 덜어 먹거나 물을 따른다'],
+  60: ['한 발로 깡충 뛴다', '10까지 센다', '두 가지 이상 일이 있는 이야기를 한다', '자기 이름의 글자를 몇 개 쓴다', '단추를 몇 개 채운다']
+};
+const GAD = ['초조하거나 불안하거나 조마조마하게 느낀다', '걱정하는 것을 멈추거나 조절할 수가 없다', '여러 가지 것들에 대해 걱정을 너무 많이 한다', '편하게 있기가 어렵다', '너무 안절부절못해서 가만히 있기가 힘들다', '쉽게 짜증이 나거나 쉽게 성을 내게 된다', '마치 끔찍한 일이 생길 것처럼 두렵게 느껴진다'];
+const SLEEP_NEED = { child: [9, 12], teen: [8, 10], adult: [7, 9], older: [7, 8] };
+
 export const FORMS = {
   intake: {
     items: ctx => INTAKE_ITEMS.filter(i => i.ages.includes(ctx.group)).map(i => yn(i.id, i.label)),
@@ -40,6 +53,90 @@ export const FORMS = {
         flags: pos.map(i => F(null, 'note', i.label.replace(/습니까\?|입니까\?|니까\?/, '다고 응답'))),
         summary: pos.length ? `해당 문항 ${pos.length}개, 추천 평가 ${recommend.length}개` : '해당 문항 없음. 연령대 기본 평가를 권합니다.'
       };
+    }
+  },
+
+
+  adl: {
+    items: () => [['bath', '목욕(몸 씻기)'], ['dress', '옷 입고 벗기'], ['toilet', '화장실 가서 뒤처리하기'], ['transfer', '침대·의자에서 옮겨 앉기'], ['contin', '대소변 조절(실수하지 않기)'], ['feed', '식사하기(음식을 입에 넣기)']].map(([id, l]) => ch(id, l, IND)),
+    intro: 'Katz 일상생활 기능 6항목입니다. 실제로 하는 수준으로 답합니다.',
+    score(a) {
+      const s = ['bath', 'dress', 'toilet', 'transfer', 'contin', 'feed'].reduce((t, k) => t + a[k], 0);
+      return { metrics: { score: s }, flags: [F('function', s === 6 ? 'ok' : s >= 4 ? 'warn' : 'risk', `ADL 자립 ${s}/6${s < 6 ? ', 돌봄 필요 항목 ' + (6 - s) + '개' : ''}`)], summary: `ADL ${s}/6` };
+    }
+  },
+
+  iadl: {
+    items: () => [['phone', '전화 걸고 받기'], ['shop', '장보기'], ['cook', '식사 준비'], ['house', '집안일(청소 등)'], ['laundry', '빨래'], ['trans', '버스·택시 등 교통수단 이용'], ['med', '약을 정해진 시간에 정량 먹기'], ['money', '돈 관리(공과금, 은행)']].map(([id, l]) => ch(id, l, IND)),
+    intro: 'Lawton 도구적 일상생활 8항목입니다. 원래 하지 않던 일이라도 필요하면 할 수 있는지로 답합니다.',
+    score(a) {
+      const s = ['phone', 'shop', 'cook', 'house', 'laundry', 'trans', 'med', 'money'].reduce((t, k) => t + a[k], 0), flags = [F('function', s === 8 ? 'ok' : s >= 6 ? 'warn' : 'risk', `IADL 자립 ${s}/8`)];
+      if (!a.med) flags.push(F('safety', 'warn', '복약 관리에 도움 필요'));
+      if (!a.money || !a.phone) flags.push(F('cognition', 'note', '전화·돈 관리 어려움(인지 선별 권장)'));
+      return { metrics: { score: s }, flags, summary: `IADL ${s}/8` };
+    }
+  },
+
+  dev: {
+    items: () => [ch('band', '아이의 현재 월령에 가장 가까운 구간', [['12개월', 12], ['18개월', 18], ['24개월', 24], ['36개월', 36], ['48개월', 48], ['60개월', 60]], '해당 월령보다 어리면 바로 아래 구간을 고릅니다')].concat(Object.entries(DEV).flatMap(([b, list]) => list.map((t, i) => ch(`m${b}_${i}`, t, [['한다', 1], ['아직 못한다', 0], ['잘 모르겠다', 0.5]])))),
+    show: Object.fromEntries(Object.entries(DEV).flatMap(([b, list]) => list.map((_, i) => [`m${b}_${i}`, a => a.band === Number(b)]))),
+    intro: '미국 CDC 「Learn the Signs. Act Early.」 발달 이정표를 바탕으로 한 보호자 문진입니다. 진단 도구가 아니며, 공식 선별은 영유아건강검진의 발달선별검사(K-DST)로 합니다.',
+    score(a) {
+      const keys = DEV[a.band].map((_, i) => `m${a.band}_${i}`), miss = keys.filter(k => a[k] === 0).length, unsure = keys.filter(k => a[k] === 0.5).length;
+      const lv = miss >= 2 ? 'risk' : miss === 1 || unsure >= 2 ? 'warn' : 'ok';
+      return { metrics: { band: a.band, missed: miss, unsure }, flags: [F('development', lv, `${a.band}개월 이정표 미달 ${miss}개, 불확실 ${unsure}개${lv !== 'ok' ? ', 발달선별검사 권장' : ''}`)], summary: `${a.band}개월 이정표 미달 ${miss}/5` };
+    }
+  },
+
+  sleep: {
+    items: () => [num('hrs', '평소 하루 수면 시간(낮잠 포함)', '시간', 0, 18, 0.5), ch('lat', '잠들기까지 30분 넘게 걸리는 날', [['거의 없음', 0], ['주 1~2회', 1], ['주 3회 이상', 2]]), ch('wake', '밤에 깨서 다시 잠들기 어려운 날', [['거의 없음', 0], ['주 1~2회', 1], ['주 3회 이상', 2]]), ch('day', '낮에 졸려서 일상생활이 방해되는 정도', [['없음', 0], ['약간', 1], ['많음', 2]]), ch('apnea', '자는 동안 숨을 멈추거나 심하게 코를 곤다는 말을 들었습니까?', [['아니오', 0], ['예', 1]])],
+    score(a, ctx) {
+      const [lo, hi] = SLEEP_NEED[ctx.group] || [7, 9], flags = [];
+      flags.push(F('activity', a.hrs < lo - 1 || a.hrs > hi + 1 ? 'warn' : 'ok', `수면 ${a.hrs}시간 (권장 ${lo}~${hi}시간)`));
+      if (a.lat === 2 || a.wake === 2) flags.push(F('mood', 'warn', '불면 증상 주 3회 이상'));
+      if (a.apnea) flags.push(F('activity', 'risk', '수면무호흡 의심, 수면 클리닉 상담 권장'));
+      if (a.day === 2) flags.push(F('safety', 'warn', '낮 졸림 심함(운전·낙상 주의)'));
+      return { metrics: { hours: a.hrs, insomnia: a.lat + a.wake, apnea: a.apnea }, flags, summary: `수면 ${a.hrs}시간` };
+    }
+  },
+
+  audit: {
+    items: () => [ch('q1', '술을 얼마나 자주 마십니까?', [['전혀 안 마심', 0], ['월 1회 이하', 1], ['월 2~4회', 2], ['주 2~3회', 3], ['주 4회 이상', 4]]), ch('q2', '술을 마시는 날 보통 몇 잔을 마십니까?', [['1~2잔', 0], ['3~4잔', 1], ['5~6잔', 2], ['7~9잔', 3], ['10잔 이상', 4]], '소주 1잔(50ml), 맥주 1잔(200ml), 막걸리 1사발(300ml)을 각각 약 1잔으로 봅니다'), ch('q3', '한 번에 6잔 이상 마시는 일이 얼마나 자주 있습니까?', [['없음', 0], ['월 1회 미만', 1], ['월 1회', 2], ['주 1회', 3], ['거의 매일', 4]])],
+    show: { q2: a => a.q1 > 0, q3: a => a.q1 > 0 },
+    intro: 'WHO AUDIT의 앞 3문항(AUDIT-C)입니다. 한국 성인에서는 기준점을 더 높게 제안한 연구도 있어 결과는 선별용으로만 봅니다.',
+    score(a, ctx) {
+      const s = a.q1 + (a.q2 || 0) + (a.q3 || 0), cut = ctx.sex === 'M' ? 4 : 3;
+      return { metrics: { score: s }, flags: [F('activity', s >= 8 ? 'risk' : s >= cut ? 'warn' : 'ok', `AUDIT-C ${s}점${s >= cut ? ', 위험 음주 가능성' : ''}`)], summary: `AUDIT-C ${s}/12` };
+    }
+  },
+
+  smoke: {
+    items: () => [ch('st', '흡연 상태', [['평생 피운 적 없음', 0], ['과거에 피웠으나 끊음', 1], ['현재 피움(궐련)', 2], ['현재 피움(전자담배만)', 3]]), ch('cpd', '하루 흡연량', [['10개비 이하', 0], ['11~20개비', 1], ['21~30개비', 2], ['31개비 이상', 3]]), ch('ttf', '아침에 일어나 첫 담배까지 걸리는 시간', [['5분 이내', 3], ['6~30분', 2], ['31~60분', 1], ['60분 넘게', 0]]), ch('quit', '앞으로 1개월 안에 끊을 생각이 있습니까?', [['예', 1], ['아니오', 0]])],
+    show: { cpd: a => a.st >= 2, ttf: a => a.st >= 2, quit: a => a.st >= 2 },
+    score(a) {
+      if (a.st < 2) return { metrics: { status: a.st }, flags: [F('activity', 'ok', a.st ? '과거 흡연(현재 금연)' : '비흡연')], summary: a.st ? '과거 흡연' : '비흡연' };
+      const hsi = (a.cpd || 0) + (a.ttf || 0);
+      return { metrics: { status: a.st, hsi, ready: a.quit }, flags: [F('activity', hsi >= 4 ? 'risk' : 'warn', `현재 흡연, 니코틴 의존도(HSI) ${hsi}/6`), F('oral', 'warn', '흡연: 치주질환 위험')], summary: `현재 흡연, HSI ${hsi}`, alert: '보건소 금연클리닉과 금연상담전화(1544-9030)를 안내해 주세요.' };
+    }
+  },
+
+  gad7: {
+    items: () => GAD.map((t, i) => ch('g' + (i + 1), `지난 2주 동안: ${t}`, PHQ_OPT)),
+    intro: 'GAD-7은 Pfizer가 무상 사용을 허용한 불안 선별 도구입니다. 결과는 진단이 아닙니다.',
+    score(a) {
+      const t = GAD.reduce((s, _, i) => s + a['g' + (i + 1)], 0), sev = t >= 15 ? '심한 불안' : t >= 10 ? '중간 불안' : t >= 5 ? '가벼운 불안' : '불안 낮음';
+      return { metrics: { total: t }, flags: [F('mood', t >= 10 ? 'risk' : t >= 5 ? 'warn' : 'ok', `GAD-7 ${t}점, ${sev}`)], summary: `GAD-7 ${t}점 (${sev})` };
+    }
+  },
+
+  lonely: {
+    items: () => [['c', '함께 어울릴 사람이 부족하다고 느낍니까?'], ['o', '소외되었다고 느낍니까?'], ['i', '다른 사람들로부터 고립되었다고 느낍니까?']].map(([id, l]) => ch(id, l, [['거의 없음', 1], ['가끔', 2], ['자주', 3]])).concat([ch('contact', '최근 1주일 동안 가족·친구·이웃과 만나거나 통화한 횟수', [['없음', 0], ['1~2회', 1], ['3회 이상', 2]]), ch('alone', '혼자 사십니까?', [['아니오', 0], ['예', 1]])]),
+    intro: '외로움 3문항(UCLA 축약형, Hughes 2004)과 사회적 접촉을 확인합니다.',
+    score(a) {
+      const s = a.c + a.o + a.i, flags = [F('mood', s >= 6 ? 'warn' : 'ok', `외로움 ${s}/9점${s >= 6 ? ', 외로움 높음' : ''}`)];
+      if (a.contact === 0) flags.push(F('mood', 'risk', '최근 1주 사회적 접촉 없음(고립 위험)'));
+      if (a.alone && a.contact === 0) flags.push(F('safety', 'warn', '독거·고립: 안부 확인 체계 연계'));
+      return { metrics: { score: s, contact: a.contact, alone: a.alone }, flags, summary: `외로움 ${s}/9` };
     }
   },
 

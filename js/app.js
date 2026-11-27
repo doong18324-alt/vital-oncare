@@ -2,8 +2,9 @@ import { $, $$, esc, badge, fmtDate, ageOf, ageGroupOf, AGE_LABEL, SEX_LABEL, to
 import { settings, subjects, current, results, plans, photos, exportAll, importAll } from './store.js';
 import { MODULES, MOD, DEPTS, DOMAINS, PLAN_TEMPLATES, ICONS, AGES, domIcon } from './catalog.js';
 const CHEV = '<svg class="chev" width="8" height="14" viewBox="0 0 8 14"><path d="M1 1l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const modDomain = m => m.id === 'intake' ? 'intake' : m.domains[0];
+const modDomain = m => m.icon || (m.id === 'intake' ? 'intake' : m.domains[0]);
 import { FORMS, runForm } from './forms.js';
+import { TOPICS, TOPIC, topicText } from './learn.js';
 
 const view = $('#view');
 let cleanupFn = null;
@@ -75,6 +76,7 @@ function home() {
       <a class="btn primary block" href="#/check" style="margin-top:16px">건강확인 시작</a>` : `<h3>대상자를 선택하세요</h3><p class="muted">등록된 주민을 고르거나 새로 등록합니다.</p><a class="btn primary block" href="#/subjects" style="margin-top:14px">대상자 선택·등록</a>`}
     </div>
     <div class="grid g3"><div class="kpi"><div class="k">대상자</div><div class="v">${subjects.all().length}<small>명</small></div></div><div class="kpi"><div class="k">평가</div><div class="v">${all.length}<small>건</small></div></div><div class="kpi"><div class="k">케어플랜</div><div class="v">${plans.all().length}<small>건</small></div></div></div>
+    <a class="card row" href="#/learn" style="color:inherit;margin-top:14px">${domIcon('mood')}<div style="flex:1"><b style="font-size:17px">주민 건강 교육 자료실</b><div class="muted">낙상, 혈압, 구강, 영양 등 ${TOPICS.length}개 안내문</div></div>${CHEV}</a>
     <div class="sechead"><h3>진행 흐름</h3></div>
     <div class="flow">${TABS.map(([id, n, ic], i) => `<a href="#/${id}"><span class="ico" style="background:${['linear-gradient(180deg,#5ac8fa,#0071e3)','linear-gradient(180deg,#ff6961,#ff3b30)','linear-gradient(180deg,#ffb340,#ff7a00)','linear-gradient(180deg,#66e28a,#34c759)','linear-gradient(180deg,#7d7aff,#5856d6)'][i]}">${ic}</span><div style="flex:1"><div class="tt">${n}</div><div class="dd">${desc[i]}</div></div>${CHEV}</a>`).join('')}</div>
     <p class="muted" style="margin-top:24px;font-size:13px">건강관리·교육·선별 목적의 도구이며 진단이나 치료를 대신하지 않습니다. 모든 결과는 면허를 가진 지도교수가 확인합니다. 데이터는 이 기기에만 저장됩니다.</p>
@@ -206,6 +208,7 @@ async function resultView(rid) {
     <div class="card"><h3>판정</h3><div style="height:6px"></div><ul class="flags">${(r.flags || []).map(f => `<li>${badge(f.level)}<span>${esc(f.text)}${f.domain ? ` <span class="muted">· ${DOMAINS[f.domain]?.name}</span>` : ''}</span></li>`).join('') || '<li class="muted">판정 없음</li>'}</ul></div>
     ${metrics.length ? `<div class="card"><h3>측정값</h3><div class="scroll"><table class="t">${metrics.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="n">${esc(v)}</td></tr>`).join('')}</table></div></div>` : ''}
     <div id="ph"></div>
+    ${(() => { const ds = [...new Set((r.flags || []).filter(f => f.domain && (f.level === 'warn' || f.level === 'risk')).map(f => f.domain))]; const ts = ds.flatMap(topicsFor); return ts.length ? `<div class="card"><h3>함께 안내할 교육 자료</h3><div class="list">${ts.map(t => `<a class="it" href="#/learn/${t.id}">${domIcon(t.domain, 'sm')}<div class="grow"><div class="ttl">${esc(t.title)}</div></div>${CHEV}</a>`).join('')}</div></div>` : ''; })()}
     ${rec.length ? `<div class="sechead"><h3>다음 추천 평가</h3></div><div class="grid g2">${rec.map(x => `<a class="mod" href="#/run/${x}" style="min-height:auto"><div class="t">${esc(MOD[x].title)}</div><div class="d">${esc(MOD[x].desc)}</div></a>`).join('')}</div>` : ''}
     <div class="row" style="margin-top:14px"><a class="btn ghost" href="#/check">다른 항목</a><a class="btn primary" href="#/map">건강지도</a></div>
     <button class="btn danger block" id="del" style="margin-top:10px">이 결과 삭제</button></div>`;
@@ -316,6 +319,7 @@ function planView() {
         <label class="field"><span>목표</span><textarea class="input" data-f="goal" ${locked ? 'disabled' : ''}>${esc(it.goal)}</textarea></label>
         <label class="field"><span>중재·교육</span><textarea class="input" data-f="iv" ${locked ? 'disabled' : ''}>${esc(it.iv)}</textarea></label>
         <label class="row" style="margin-bottom:6px"><input type="checkbox" data-f="referral" ${it.referral ? 'checked' : ''} ${locked ? 'disabled' : ''}> <span>외부 기관 의뢰 필요</span></label>
+        ${topicsFor(it.domain).length ? `<div class="row noprint" style="gap:6px;margin-bottom:12px">${topicsFor(it.domain).map(t => `<a class="tag blue" href="#/learn/${t.id}">교육: ${esc(t.title)}</a>`).join('')}</div>` : ''}
         <label class="field"><span>의뢰 기준·기관</span><textarea class="input" data-f="refText" ${locked ? 'disabled' : ''}>${esc(it.refText)}</textarea></label>
         <div class="grid g2"><label class="field"><span>재평가일</span><input class="input" type="date" data-f="due" value="${esc(it.due)}" ${locked ? 'disabled' : ''}></label>
         <label class="field"><span>상태</span><select class="input" data-f="status"><option value="open" ${it.status === 'open' ? 'selected' : ''}>진행 중</option><option value="done" ${it.status === 'done' ? 'selected' : ''}>목표 달성</option><option value="referred" ${it.status === 'referred' ? 'selected' : ''}>의뢰 완료</option><option value="stopped" ${it.status === 'stopped' ? 'selected' : ''}>중단</option></select></label></div>
@@ -480,7 +484,7 @@ function perfText(d) {
 2. 만든 것
 - 대상 학과: ${Object.values(DEPTS).join(', ')} (10개 학과)
 - 대상 연령대: 영유아·아동, 청소년, 성인, 노인 (연령대별로 평가 항목 자동 구성)
-- 휴대폰으로 측정하는 항목: ${sensors.join(', ')} (동작 센서·카메라·터치·이어폰 활용, 그 밖에 ${MODULES.filter(m => m.kind === 'form').length}개 문진·입력 도구)
+- 휴대폰으로 측정하는 항목: ${sensors.join(', ')} (동작 센서·카메라·터치·이어폰 활용, 그 밖에 문진·입력 도구 ${MODULES.filter(m => m.kind === 'form').length}개, 학과 통합 지표 SPPB·근감소증 선별·낙상 위험 자동 산출, 주민 교육 안내문 ${TOPICS.length}종)
 - 화면 흐름: 건강확인 → 건강지도 → 맞춤계획 → 지속관리 → 성과보고
 
 3. 지금 단계
@@ -516,6 +520,23 @@ function settingsView() {
   $('#wipe').onclick = () => { if (confirm('정말 모두 삭제할까요? 되돌릴 수 없습니다.')) { ['oc.subjects', 'oc.results', 'oc.plans', 'oc.current'].forEach(k => localStorage.removeItem(k)); indexedDB.deleteDatabase('vital-oncare'); updateTop(); toast('삭제했습니다'); } };
 }
 
+
+/* ---------- learn ---------- */
+function learnList() {
+  view.innerHTML = `<div class="wrap"><div class="eyebrow">교육 자료실</div><h1>주민 건강 교육</h1><p class="lead">평가 결과에 맞춰 주민에게 바로 설명하고 문자·카톡으로 보낼 수 있는 안내문입니다.</p>
+    <div class="card list">${TOPICS.map(t => `<a class="it" href="#/learn/${t.id}">${domIcon(t.domain)}<div class="grow"><div class="ttl">${esc(t.title)}</div><div class="sub">${esc(t.for)} · ${DOMAINS[t.domain].name}</div></div>${CHEV}</a>`).join('')}</div></div>`;
+}
+function learnView(id) {
+  const t = TOPIC[id];
+  if (!t) { location.hash = '#/learn'; return; }
+  view.innerHTML = `<div class="wrap"><a href="#/learn" style="font-size:17px;display:inline-block;margin-top:8px">‹ 교육 자료실</a>
+    <div class="row" style="margin-top:14px;gap:12px">${domIcon(t.domain, 'lg')}<div><div class="eyebrow" style="margin:0">${esc(t.for)}</div><h1 style="font-size:28px">${esc(t.title)}</h1></div></div>
+    ${t.body.map(([h, ...items]) => `<div class="card" style="margin-top:14px"><h3>${esc(h)}</h3><ul style="padding-left:18px;line-height:1.7">${items.map(i => `<li>${esc(i)}</li>`).join('')}</ul></div>`).join('')}
+    <button class="btn primary block" id="cp">안내문 복사</button><p class="muted" style="margin-top:10px;font-size:13px">건강관리 참고용 일반 안내입니다. 개인 상태에 따라 지도교수·의료진의 판단을 따릅니다.</p></div>`;
+  $('#cp').onclick = () => copy(topicText(t));
+}
+const topicsFor = d => TOPICS.filter(t => t.domain === d);
+
 /* ---------- router ---------- */
 function route() {
   if (cleanupFn) { try { cleanupFn(); } catch (e) {} cleanupFn = null; }
@@ -535,6 +556,7 @@ function route() {
   if (a === 'track') return trackView();
   if (a === 'report') return reportView();
   if (a === 'settings') return settingsView();
+  if (a === 'learn') return b ? learnView(b) : learnList();
   home();
 }
 
