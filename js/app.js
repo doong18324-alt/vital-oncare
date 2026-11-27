@@ -5,6 +5,7 @@ const CHEV = '<svg class="chev" width="8" height="14" viewBox="0 0 8 14"><path d
 const modDomain = m => m.icon || (m.id === 'intake' ? 'intake' : m.domains[0]);
 import { FORMS, runForm } from './forms.js';
 import { TOPICS, TOPIC, topicText } from './learn.js';
+import { planOf, networkSvg } from './triage.js';
 
 const view = $('#view');
 let cleanupFn = null;
@@ -137,16 +138,36 @@ function subjectForm(id) {
 }
 
 /* ---------- check ---------- */
-let checkMode = 'domain';
+let checkMode = null;
+
+function pathHtml(latest, ctx, compact) {
+  const plan = planOf(latest.intake);
+  const okAge = id => MOD[id]?.ages.includes(ctx.group);
+  plan.required = plan.required.filter(okAge); plan.optional = plan.optional.filter(okAge);
+  if (!latest.intake) return `<div class="card"><h3>맞춤 검사 경로</h3><p class="muted">통합 문진을 하면 응답에 맞춰 필수 검사와 선택 검사가 네트워크로 연결됩니다.</p><a class="btn primary block" href="#/run/intake" style="margin-top:8px">통합 문진 하기</a></div>`;
+  const reqDone = plan.required.filter(id => latest[id]).length, optDone = plan.optional.filter(id => latest[id]).length;
+  const nextReq = plan.required.find(id => !latest[id]);
+  const item = (id, req) => { const r = latest[id]; return `<a class="it" href="#/run/${id}" style="color:inherit">${domIcon(modDomain(MOD[id]), 'sm')}<div class="grow"><div class="ttl">${esc(MOD[id].title)} ${req ? '<span class="tag req">필수</span>' : '<span class="tag opt">선택</span>'} ${r ? badge(maxLevel(r.flags)) : ''}</div><div class="sub">${esc((plan.reasons[id] || []).join(' · ') || MOD[id].desc)}</div></div>${r ? '<span class="done-chk">✓</span>' : CHEV}</a>`; };
+  return `<div class="card"><div class="row" style="justify-content:space-between"><h3>맞춤 검사 경로</h3><span class="muted" style="font-size:13px">필수 ${reqDone}/${plan.required.length} · 선택 ${optDone}/${plan.optional.length}</span></div>
+    <div class="bar" style="margin:8px 0 4px"><i style="width:${plan.required.length ? reqDone / plan.required.length * 100 : 0}%"></i></div>
+    ${networkSvg(plan, MOD, latest)}
+    <div class="netlegend"><span><i class="l req"></i>필수 연결</span><span><i class="l opt"></i>선택 연결</span><span><i class="l combo"></i>조합 판단</span></div>
+    ${plan.combos?.length ? `<div class="warnbox" style="margin-top:8px">${plan.combos.map(c => esc(c.why)).join('<br>')}</div>` : ''}
+    ${nextReq ? `<a class="btn primary block" href="#/run/${nextReq}" style="margin-top:10px">다음 필수 검사: ${esc(MOD[nextReq].title)}</a>` : plan.required.length ? '<div class="infobox" style="margin-top:10px">필수 검사를 모두 마쳤습니다. 필요하면 선택 검사를 더 하고 건강지도로 넘어갑니다.</div>' : ''}</div>
+    ${compact ? '' : `<div class="sechead"><h3>필수 검사 ${plan.required.length}</h3></div><div class="card list">${plan.required.map(id => item(id, true)).join('') || '<p class="muted">없음</p>'}</div>
+    ${plan.optional.length ? `<div class="sechead"><h3>선택 검사 ${plan.optional.length}</h3><span class="muted" style="font-size:13px">시간과 상황에 따라</span></div><div class="card list">${plan.optional.map(id => item(id, false)).join('')}</div>` : ''}`}`;
+}
 function check() {
   const s = curSubject();
   if (!s) return needSubject('건강확인');
   const ctx = ctxOf(s), latest = latestByModule(s.id);
-  const rec = new Set(latest.intake?.metrics?.recommend || []);
+  const plan0 = planOf(latest.intake), reqSet = new Set(plan0.required), optSet = new Set(plan0.optional);
+  const rec = new Set([...reqSet, ...optSet]);
   const mods = MODULES.filter(m => m.ages.includes(ctx.group));
+  if (!checkMode) checkMode = latest.intake ? 'path' : 'domain';
   const card = m => {
     const r = latest[m.id];
-    return `<a class="mod ${rec.has(m.id) ? 'rec' : ''}" href="#/run/${m.id}">${r ? `<span class="done">${badge(maxLevel(r.flags))}</span>` : ''}${domIcon(modDomain(m))}<div><div class="t">${esc(m.title)}</div><div class="d">${esc(m.desc)}</div></div><div class="meta">${rec.has(m.id) ? '<span class="tag blue">추천</span>' : ''}<span class="tag">${m.sensor}</span><span class="tag">${m.min}분</span>${r ? `<span class="tag">${fmtDate(r.time).slice(5)}</span>` : ''}</div></a>`;
+    return `<a class="mod ${reqSet.has(m.id) ? 'rec' : ''}" href="#/run/${m.id}">${r ? `<span class="done">${badge(maxLevel(r.flags))}</span>` : ''}${domIcon(modDomain(m))}<div><div class="t">${esc(m.title)}</div><div class="d">${esc(m.desc)}</div></div><div class="meta">${reqSet.has(m.id) ? '<span class="tag req">필수</span>' : optSet.has(m.id) ? '<span class="tag opt">선택</span>' : ''}<span class="tag">${m.sensor}</span><span class="tag">${m.min}분</span>${r ? `<span class="tag">${fmtDate(r.time).slice(5)}</span>` : ''}</div></a>`;
   };
   let body = '';
   if (checkMode === 'domain') {
@@ -155,14 +176,13 @@ function check() {
   } else if (checkMode === 'dept') {
     body = Object.entries(DEPTS).map(([d, n]) => { const list = mods.filter(m => m.dept[0] === d); return list.length ? `<div class="sechead"><h3>${n}</h3></div><div class="grid g-auto">${list.map(card).join('')}</div>` : ''; }).join('');
   } else {
-    const list = mods.filter(m => rec.has(m.id));
-    body = list.length ? `<div class="grid g-auto" style="margin-top:6px">${list.map(card).join('')}</div>` : `<div class="card"><p class="muted">통합 문진을 하면 추천 평가가 여기에 모입니다.</p><a class="btn primary block" href="#/run/intake" style="margin-top:8px">통합 문진 하기</a></div>`;
+    body = pathHtml(latest, ctx);
   }
   const doneN = mods.filter(m => latest[m.id]).length;
   view.innerHTML = `<div class="wrap"><div class="eyebrow">1단계 · 건강확인</div><h1>${esc(s.code)} 님 평가</h1>
-    <p class="lead">${AGE_LABEL[ctx.group]} 대상 ${mods.length}개 항목 중 ${doneN}개 완료. 파란 테두리는 통합 문진에서 추천된 항목입니다.</p>
+    <p class="lead">${AGE_LABEL[ctx.group]} 대상 ${mods.length}개 항목 중 ${doneN}개 완료. 파란 테두리는 통합 문진에서 연결된 필수 검사입니다.</p>
     ${!latest.intake ? `<a class="btn teal block" href="#/run/intake" style="margin-bottom:12px">통합 문진부터 시작</a>` : ''}
-    <div class="seg"><button data-m="domain" class="${checkMode === 'domain' ? 'on' : ''}">영역별</button><button data-m="dept" class="${checkMode === 'dept' ? 'on' : ''}">학과별</button><button data-m="rec" class="${checkMode === 'rec' ? 'on' : ''}">추천 ${rec.size}</button></div>
+    <div class="seg"><button data-m="path" class="${checkMode === 'path' ? 'on' : ''}">맞춤 경로 ${reqSet.size ? reqSet.size : ''}</button><button data-m="domain" class="${checkMode === 'domain' ? 'on' : ''}">영역별</button><button data-m="dept" class="${checkMode === 'dept' ? 'on' : ''}">학과별</button></div>
     ${body}
     <a class="btn primary block" href="#/map" style="margin-top:16px">건강지도 보기</a></div>`;
   $$('[data-m]').forEach(b => b.onclick = () => { checkMode = b.dataset.m; check(); });
@@ -204,7 +224,8 @@ async function resultView(rid) {
   if (!r) { location.hash = '#/check'; return; }
   const m = MOD[r.moduleId], s = subjects.get(r.subjectId), ctx = ctxOf(s);
   const latest = latestByModule(r.subjectId);
-  const rec = (latest.intake?.metrics?.recommend || []).filter(x => !latest[x] && MOD[x]?.ages.includes(ctx.group)).slice(0, 4);
+  const pl = planOf(latest.intake);
+  const rec = [...pl.required, ...pl.optional].filter(x => !latest[x] && MOD[x]?.ages.includes(ctx.group)).slice(0, 4);
   const metrics = Object.entries(r.metrics || {}).filter(([k, v]) => v != null && typeof v !== 'object');
   view.innerHTML = `<div class="wrap"><div class="eyebrow">${esc(m.title)} 결과</div><h1>${esc(r.summary || '')}</h1>
     <p class="lead">${esc(s.code)} · ${fmtDate(r.time, true)} · 평가자 ${esc(r.assessor || '-')} · ${r.approved ? `<span class="badge lv-ok">승인 ${esc(r.approvedBy || '')}</span>` : '<a class="badge lv-warn" href="#/review">승인 대기</a>'}</p>
@@ -213,7 +234,8 @@ async function resultView(rid) {
     ${metrics.length ? `<div class="card"><h3>측정값</h3><div class="scroll"><table class="t">${metrics.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="n">${esc(v)}</td></tr>`).join('')}</table></div></div>` : ''}
     <div id="ph"></div>
     ${(() => { const ds = [...new Set((r.flags || []).filter(f => f.domain && (f.level === 'warn' || f.level === 'risk')).map(f => f.domain))]; const ts = ds.flatMap(topicsFor); return ts.length ? `<div class="card"><h3>함께 안내할 교육 자료</h3><div class="list">${ts.map(t => `<a class="it" href="#/learn/${t.id}">${domIcon(t.domain, 'sm')}<div class="grow"><div class="ttl">${esc(t.title)}</div></div>${CHEV}</a>`).join('')}</div></div>` : ''; })()}
-    ${rec.length ? `<div class="sechead"><h3>다음 추천 평가</h3></div><div class="grid g2">${rec.map(x => `<a class="mod" href="#/run/${x}" style="min-height:auto"><div class="t">${esc(MOD[x].title)}</div><div class="d">${esc(MOD[x].desc)}</div></a>`).join('')}</div>` : ''}
+    ${r.moduleId === 'intake' ? pathHtml(latest, ctx) : ''}
+    ${r.moduleId !== 'intake' && rec.length ? `<div class="sechead"><h3>다음 검사</h3></div><div class="grid g2">${rec.map(x => `<a class="mod" href="#/run/${x}" style="min-height:auto"><div class="t">${esc(MOD[x].title)} ${pl.required.includes(x) ? '<span class="tag req">필수</span>' : '<span class="tag opt">선택</span>'}</div><div class="d">${esc(MOD[x].desc)}</div></a>`).join('')}</div>` : ''}
     <div class="row" style="margin-top:14px"><a class="btn ghost" href="#/check">다른 항목</a><a class="btn primary" href="#/map">건강지도</a></div>
     <button class="btn danger block" id="del" style="margin-top:10px">이 결과 삭제</button></div>`;
   $('#del').onclick = () => { if (confirm('이 결과를 삭제할까요?')) { results.remove(r.id); location.hash = '#/check'; } };

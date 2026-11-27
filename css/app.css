@@ -213,3 +213,13 @@ canvas.spark{width:100%;height:48px;display:block;margin:6px 0}
 
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media print{.top,.tabs,.noprint{display:none!important}body{background:#fff;padding:0}.card{break-inside:avoid;box-shadow:none;border:1px solid #ddd}}
+
+.tag.req{background:#5856d6;color:#fff}.tag.opt{background:transparent;border:1px dashed #a1a1aa;color:var(--label2)}
+.net{width:100%;display:block;margin:6px 0;color:var(--label)}
+.net .nl{font-size:11.5px;font-weight:600}.net .nh{font-size:12px;font-weight:700;fill:var(--label2)}
+.net a .nm rect{transition:opacity .15s}.net a:hover .nm rect{opacity:.8}
+.netlegend{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;font-size:12px;color:var(--label2);margin-top:2px}
+.netlegend .l{display:inline-block;width:22px;height:0;border-top:2.5px solid #5856d6;margin-right:6px;vertical-align:3px}
+.netlegend .l.opt{border-top:2px dashed #8e8e93}.netlegend .l.combo{border-top-color:#ff375f}
+.done-chk{color:#34c759;font-weight:800;font-size:18px}
+.net .nlw{fill:#fff}.net .nlo{fill:var(--label)}

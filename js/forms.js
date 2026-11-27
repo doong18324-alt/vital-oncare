@@ -1,27 +1,12 @@
 import { esc, round } from './ui.js';
+import { MODULES } from './catalog.js';
+import { triageItems, buildPlan } from './triage.js';
 
 const yn = (id, label, hint) => ({ id, type: 'yesno', label, hint });
 const num = (id, label, unit, min, max, step = 1, hint, optional) => ({ id, type: 'number', label, unit, min, max, step, hint, optional });
 const ch = (id, label, options, hint) => ({ id, type: 'choice', label, options, hint });
 const F = (domain, level, text) => ({ domain, level, text });
 
-const INTAKE_ITEMS = [
-  { id: 'fall', label: '최근 1년 동안 넘어진 적이 있습니까?', ages: ['adult', 'older'], rec: ['fall', 'balance', 'tug', 'home'] },
-  { id: 'walk', label: '걷기나 계단 오르기가 예전보다 힘듭니까?', ages: ['adult', 'older'], rec: ['gait', 'sts', 'frail', 'grip'] },
-  { id: 'pain', label: '3개월 이상 계속되는 통증이 있습니까?', ages: ['teen', 'adult', 'older'], rec: ['pain', 'rom'] },
-  { id: 'chronic', label: '고혈압, 당뇨, 고지혈증 진단을 받은 적이 있습니까?', ages: ['adult', 'older'], rec: ['vitals', 'poct', 'meds'] },
-  { id: 'meds', label: '매일 먹는 약이 5가지 이상입니까?', ages: ['adult', 'older'], rec: ['meds'] },
-  { id: 'weight', label: '최근 6개월 사이 체중이 줄었거나 입맛이 없습니까?', ages: ['adult', 'older'], rec: ['nutrition', 'anthro', 'diet'] },
-  { id: 'chew', label: '씹거나 삼키기가 불편합니까?', ages: ['teen', 'adult', 'older'], rec: ['oralcheck', 'oralphoto', 'denture'] },
-  { id: 'tooth', label: '이가 아프거나 잇몸에서 피가 납니까?', ages: ['child', 'teen', 'adult', 'older'], rec: ['oralphoto', 'oralhyg'] },
-  { id: 'see', label: '멀리 있거나 가까운 글씨가 잘 안 보입니까?', ages: ['child', 'teen', 'adult', 'older'], rec: ['vision', 'near', 'amsler'] },
-  { id: 'hear', label: '대화할 때 다시 묻는 일이 잦습니까?', ages: ['teen', 'adult', 'older'], rec: ['hearing'] },
-  { id: 'memory', label: '기억력이 예전보다 나빠졌다고 느낍니까?', ages: ['adult', 'older'], rec: ['minicog', 'tmt'] },
-  { id: 'mood', label: '최근 2주 동안 우울하거나 의욕이 없었습니까?', ages: ['teen', 'adult', 'older'], rec: ['phq9'] },
-  { id: 'inactive', label: '숨이 찰 정도의 운동을 일주일에 거의 하지 않습니까?', ages: ['child', 'teen', 'adult', 'older'], rec: ['activity', 'sts', 'balance'] },
-  { id: 'growth', label: '또래보다 키나 체중이 많이 다르다고 들은 적이 있습니까?', ages: ['child', 'teen'], rec: ['anthro', 'diet'] },
-  { id: 'screen', label: '하루 2시간 넘게 스마트폰·게임을 합니까?', ages: ['child', 'teen'], rec: ['activity', 'vision'] }
-];
 
 const PHQ = ['일 또는 여가 활동을 하는 데 흥미나 즐거움을 느끼지 못함', '기분이 가라앉거나 우울하거나 희망이 없다고 느낌', '잠들기 어렵거나 자주 깨거나, 혹은 너무 많이 잠', '피곤하다고 느끼거나 기운이 거의 없음', '식욕이 줄었거나 혹은 너무 많이 먹음', '내 자신이 실패자로 느껴지거나, 나 자신과 가족을 실망시켰다고 느낌', '신문을 읽거나 TV를 보는 것과 같은 일에 집중하기 어려움', '다른 사람들이 알아챌 정도로 너무 느리게 움직이거나 말함, 또는 반대로 안절부절못하여 평소보다 많이 움직임', '차라리 죽는 것이 낫겠다고 생각하거나, 어떻게든 자해하려고 생각함'];
 const PHQ_OPT = [['전혀 없음', 0], ['며칠 동안', 1], ['일주일 이상', 2], ['거의 매일', 3]];
@@ -56,19 +41,19 @@ const DOSE = [['xr', '일반 X선(가슴·팔다리)', 0.05], ['dental', '치과
 
 export const FORMS = {
   intake: {
-    items: ctx => INTAKE_ITEMS.filter(i => i.ages.includes(ctx.group)).map(i => yn(i.id, i.label)),
+    items: ctx => triageItems(ctx.group).map(i => yn(i.id, i.label)),
+    intro: '해당하면 "예"를 누릅니다. 응답에 따라 꼭 해야 할 필수 검사와 상황에 따라 더할 선택 검사가 자동으로 연결됩니다.',
     score(a, ctx) {
-      const pos = INTAKE_ITEMS.filter(i => i.ages.includes(ctx.group) && a[i.id] === 1);
-      const recommend = [...new Set(pos.flatMap(i => i.rec))];
+      const avail = new Set(MODULES.filter(m => m.ages.includes(ctx.group) && m.id !== 'intake').map(m => m.id));
+      const plan = buildPlan(a, ctx.group, avail);
+      const items = triageItems(ctx.group).filter(i => a[i.id] === 1);
       return {
-        metrics: { positives: pos.length, recommend },
-        flags: pos.map(i => F(null, 'note', i.label.replace(/습니까\?|입니까\?|니까\?/, '다고 응답'))),
-        summary: pos.length ? `해당 문항 ${pos.length}개, 추천 평가 ${recommend.length}개` : '해당 문항 없음. 연령대 기본 평가를 권합니다.'
+        metrics: { positives: items.length, required: plan.required, optional: plan.optional, reasons: plan.reasons, edges: plan.edges, combos: plan.combos, positivesIds: plan.positives, recommend: [...plan.required, ...plan.optional] },
+        flags: items.map(i => F(null, 'note', i.label.replace(/습니까\?|입니까\?|니까\?/, '다고 응답'))).concat(plan.combos.map(c => F(null, 'warn', c.why))),
+        summary: `해당 문항 ${items.length}개 · 필수 검사 ${plan.required.length}개 · 선택 검사 ${plan.optional.length}개`
       };
     }
   },
-
-
 
   sft: {
     items: () => [num('arm', '30초 팔 굽히기 횟수(남 3.6kg, 여 2.3kg 아령)', '회', 0, 60), num('step', '2분 제자리 걷기 횟수(무릎을 무릎과 엉덩이 중간 높이까지, 오른쪽 기준)', '회', 0, 200), num('sr', '의자 앉아 윗몸 앞으로 굽히기(손끝~발끝, 못 미치면 음수)', 'cm', -50, 40, 0.5), num('bs', '등 뒤로 손 맞닿기(손끝 사이, 겹치면 양수)', 'cm', -60, 30, 0.5), num('ug', '2.44m 왕복 걷기(8-Foot Up-and-Go)', '초', 2, 60, 0.1)],
