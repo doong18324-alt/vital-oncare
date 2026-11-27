@@ -18,6 +18,24 @@ export const DOMAINS = {
   safety: { name: '안전·응급대비', icf: 'e155 주거환경, d570' }
 };
 
+const P = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+export const DOMAIN_STYLE = {
+  intake: { c: 'linear-gradient(180deg,#5ac8fa,#0071e3)', i: P('<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4.5V3h6v1.5M9 10h6M9 14h6M9 18h3"/>') },
+  mobility: { c: 'linear-gradient(180deg,#ffb340,#ff7a00)', i: P('<circle cx="13" cy="4.5" r="2"/><path d="M10 21l2.5-6 3 3V22M12.5 15l-1.5-4.5 4-2.5 2.5 3.5H20M11 10.5L7 12v3"/>') },
+  strength: { c: 'linear-gradient(180deg,#ff6482,#ff2d55)', i: P('<path d="M6.5 7v10M17.5 7v10M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/>') },
+  pain: { c: 'linear-gradient(180deg,#da8fff,#af52de)', i: P('<path d="M13 2L5 13.5h6L10 22l8-11.5h-6z"/>') },
+  cardio: { c: 'linear-gradient(180deg,#ff6961,#ff3b30)', i: P('<path d="M12 20s-7.5-4.6-9.2-9.4A4.9 4.9 0 0 1 12 6.5a4.9 4.9 0 0 1 9.2 4.1C19.5 15.4 12 20 12 20z"/><path d="M3.5 12h4l1.5-2.5 2.5 5 2-3.5h7"/>') },
+  metabolic: { c: 'linear-gradient(180deg,#ffd426,#ff9f0a)', i: P('<path d="M12 3s6 6.8 6 11a6 6 0 0 1-12 0c0-4.2 6-11 6-11z"/>') },
+  sensory: { c: 'linear-gradient(180deg,#64d2ff,#0a84ff)', i: P('<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>') },
+  oral: { c: 'linear-gradient(180deg,#70d7ff,#30b0c7)', i: P('<path d="M7.5 3.5C5 3.5 4 5.5 4 7.5c0 3 1.2 5 2 8 .8 3 1.2 5.5 2.8 5.5 1.7 0 1.7-4.5 3.2-4.5s1.5 4.5 3.2 4.5c1.6 0 2-2.5 2.8-5.5.8-3 2-5 2-8 0-2-1-4-3.5-4-2 0-2.6 1-4.5 1s-2.5-1-4.5-1z"/>') },
+  nutrition: { c: 'linear-gradient(180deg,#66e28a,#34c759)', i: P('<path d="M5 19.5C5 10.5 10.5 5 20 4.5c-.5 9.5-6 15-15 15z"/><path d="M5 19.5l7.5-7.5"/>') },
+  cognition: { c: 'linear-gradient(180deg,#7d7aff,#5856d6)', i: P('<path d="M9 18h6M10 21.5h4M12 2.5a6.5 6.5 0 0 0-4 11.6c.8.6 1 1.4 1 2.4h6c0-1 .2-1.8 1-2.4a6.5 6.5 0 0 0-4-11.6z"/>') },
+  mood: { c: 'linear-gradient(180deg,#e4a2ff,#bf5af2)', i: P('<circle cx="12" cy="12" r="9"/><path d="M8 14.5s1.5 2 4 2 4-2 4-2M9 9.5h.01M15 9.5h.01"/>') },
+  activity: { c: 'linear-gradient(180deg,#ff9f45,#ff5e3a)', i: P('<path d="M12 2.5c.8 3.8 5 5.8 5 10.5a5 5 0 0 1-10 0c0-2.6 1.6-3.8 2-6.5 1 .8 1.8 2 2.3 3.5.6-2.3.9-4.8.7-7.5z"/>') },
+  safety: { c: 'linear-gradient(180deg,#a2a2a8,#636366)', i: P('<path d="M12 2.5l8 3v6c0 5-3.5 8.8-8 10.5-4.5-1.7-8-5.5-8-10.5v-6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>') }
+};
+export const domIcon = (d, size = '') => { const s = DOMAIN_STYLE[d] || DOMAIN_STYLE.intake; return `<span class="ico ${size}" style="background:${s.c}">${s.i}</span>`; };
+
 export const AGES = ['child', 'teen', 'adult', 'older'];
 const ALL = AGES, NOCHILD = ['teen', 'adult', 'older'], ADULTUP = ['adult', 'older'];
 
@@ -31,6 +49,8 @@ export const MODULES = [
   { id: 'grip', title: '악력', desc: '악력계 측정값을 기록합니다', dept: ['sep', 'pt'], domains: ['strength'], ages: NOCHILD, kind: 'form', min: 3, sensor: '입력', key: { m: 'max', label: '최대 악력', unit: 'kg', better: 'higher' } },
   { id: 'rom', title: '관절가동범위', desc: '휴대폰을 경사계로 써서 관절 각도를 잽니다', dept: ['pt'], domains: ['pain'], ages: NOCHILD, kind: 'sensor', min: 3, sensor: '동작 센서' },
   { id: 'pain', title: '통증 평가', desc: '통증 강도, 부위, 기간과 생활 지장', dept: ['pt', 'nur'], domains: ['pain'], ages: ALL, kind: 'form', min: 2, sensor: '문진', key: { m: 'nrs', label: '통증 NRS', unit: '점', better: 'lower' } },
+  { id: 'sarcf', title: '근감소 선별(SARC-F)', desc: '들기, 걷기, 일어서기, 계단, 낙상 5문항', dept: ['sep', 'pt'], domains: ['strength'], ages: ADULTUP, kind: 'form', min: 2, sensor: '문진', key: { m: 'score', label: 'SARC-F', unit: '점', better: 'lower' } },
+  { id: 'posture', title: '자세 정렬', desc: '카메라로 어깨·골반 기울기와 머리 전방 정도를 봅니다', dept: ['rad', 'pt'], domains: ['pain'], ages: ALL, kind: 'sensor', min: 3, sensor: '카메라', key: { m: 'headForward', label: '머리 전방 각도', unit: '°', better: 'lower' } },
   { id: 'frail', title: '노쇠 선별(FRAIL)', desc: '피로, 계단, 보행, 질병 수, 체중 감소 5문항', dept: ['sep', 'nur'], domains: ['strength', 'mobility'], ages: ADULTUP, kind: 'form', min: 2, sensor: '문진', key: { m: 'score', label: 'FRAIL 점수', unit: '점', better: 'lower' } },
   { id: 'activity', title: '신체활동', desc: '주간 중강도 이상 활동과 앉아 있는 시간', dept: ['sep'], domains: ['activity'], ages: ALL, kind: 'form', min: 2, sensor: '문진', key: { m: 'mvpa', label: '주간 활동', unit: '분', better: 'higher' } },
 
@@ -38,6 +58,7 @@ export const MODULES = [
   { id: 'finger', title: '손가락 카메라 맥박', desc: '후면 카메라와 플래시에 손가락을 대고 측정합니다', dept: ['nur'], domains: ['cardio'], ages: NOCHILD, kind: 'sensor', min: 1, sensor: '카메라', key: { m: 'hr', label: '맥박', unit: 'bpm', better: 'none' } },
   { id: 'vitals', title: '활력징후', desc: '혈압, 맥박, 체온, 산소포화도 측정값 기록', dept: ['nur'], domains: ['cardio'], ages: ALL, kind: 'form', min: 3, sensor: '입력', key: { m: 'sbp', label: '수축기혈압', unit: 'mmHg', better: 'lower' } },
   { id: 'poct', title: '현장검사(혈당·콜레스테롤)', desc: '현장검사 기기 결과를 기록하고 판정합니다', dept: ['clin'], domains: ['metabolic'], ages: NOCHILD, kind: 'form', min: 3, sensor: '입력', key: { m: 'glucose', label: '혈당', unit: 'mg/dL', better: 'lower' } },
+  { id: 'urinestrip', title: '소변 시험지 기록', desc: '시험지 사진과 판독값을 기록합니다', dept: ['clin'], domains: ['metabolic'], ages: ALL, kind: 'sensor', min: 3, sensor: '카메라' },
   { id: 'meds', title: '복용약 점검', desc: '정기 복용약 수와 복약 어려움', dept: ['nur'], domains: ['safety'], ages: ADULTUP, kind: 'form', min: 2, sensor: '문진' },
   { id: 'phq9', title: '우울 선별(PHQ-9)', desc: '최근 2주 기분 상태 9문항', dept: ['nur'], domains: ['mood'], ages: NOCHILD, kind: 'form', min: 3, sensor: '문진', key: { m: 'total', label: 'PHQ-9', unit: '점', better: 'lower' } },
   { id: 'fall', title: '낙상 이력', desc: '최근 1년 낙상과 낙상 두려움', dept: ['emt', 'pt'], domains: ['safety', 'mobility'], ages: ADULTUP, kind: 'form', min: 1, sensor: '문진' },
@@ -48,6 +69,7 @@ export const MODULES = [
   { id: 'oralhyg', title: '구강위생 습관', desc: '칫솔질, 치간관리, 치과 검진', dept: ['dh'], domains: ['oral'], ages: ALL, kind: 'form', min: 2, sensor: '문진' },
   { id: 'oralphoto', title: '구강 사진 촬영', desc: '5방향 구강 사진과 판독 체크리스트', dept: ['dh'], domains: ['oral'], ages: ALL, kind: 'sensor', min: 5, sensor: '카메라' },
   { id: 'denture', title: '의치 점검', desc: '의치 적합, 통증, 파손, 세척 관리', dept: ['dt'], domains: ['oral'], ages: ADULTUP, kind: 'form', min: 2, sensor: '체크리스트' },
+  { id: 'occlusion', title: '교합·보철 사진 점검', desc: '교합과 의치·보철물 상태를 사진으로 점검합니다', dept: ['dt'], domains: ['oral'], ages: ADULTUP, kind: 'sensor', min: 4, sensor: '카메라' },
   { id: 'vision', title: '원거리 시력', desc: '화면 보정 후 Tumbling E로 시력을 잽니다', dept: ['opt'], domains: ['sensory'], ages: ALL, kind: 'sensor', min: 5, sensor: '화면', key: { m: 'best', label: '좋은 눈 logMAR', unit: '', better: 'lower' } },
   { id: 'near', title: '근거리 시력', desc: '40cm 거리 근거리 시력과 노안 선별', dept: ['opt'], domains: ['sensory'], ages: NOCHILD, kind: 'sensor', min: 3, sensor: '화면', key: { m: 'best', label: '근거리 logMAR', unit: '', better: 'lower' } },
   { id: 'amsler', title: '암슬러 격자', desc: '황반 이상 선별을 위한 격자 검사', dept: ['opt'], domains: ['sensory'], ages: ADULTUP, kind: 'sensor', min: 2, sensor: '화면' },

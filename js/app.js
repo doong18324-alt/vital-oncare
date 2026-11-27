@@ -1,6 +1,8 @@
 import { $, $$, esc, badge, fmtDate, ageOf, ageGroupOf, AGE_LABEL, SEX_LABEL, toast, maxLevel, LEVELS, sparkline, uid } from './ui.js';
 import { settings, subjects, current, results, plans, photos, exportAll, importAll } from './store.js';
-import { MODULES, MOD, DEPTS, DOMAINS, PLAN_TEMPLATES, ICONS, AGES } from './catalog.js';
+import { MODULES, MOD, DEPTS, DOMAINS, PLAN_TEMPLATES, ICONS, AGES, domIcon } from './catalog.js';
+const CHEV = '<svg class="chev" width="8" height="14" viewBox="0 0 8 14"><path d="M1 1l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const modDomain = m => m.id === 'intake' ? 'intake' : m.domains[0];
 import { FORMS, runForm } from './forms.js';
 
 const view = $('#view');
@@ -59,20 +61,23 @@ async function copy(text) {
 /* ---------- home ---------- */
 function home() {
   const s = curSubject(), st = settings.get(), all = results.all();
+  const initials = s ? (s.name || s.code).replace(/[^A-Za-z0-9가-힣]/g, '').slice(0, 2) : '';
+  const desc = ['통합 문진과 학과별 휴대폰 측정', '영역별 통합 프로파일', '다학제 문제 목록과 지도교수 확인', '재평가 일정과 변화 추적', '참여·평가·의뢰 실적 집계'];
   view.innerHTML = `<div class="wrap">
-    <div class="eyebrow">GHU 바이탈 온케어 · Vital OnCare</div>
-    <h1>온몸, 온 생애, 온 학과가 함께하는 지역사회 건강관리</h1>
-    <p class="lead">광주보건대 보건계열 학과가 휴대폰으로 지역 주민을 평가하고, 하나의 건강지도와 맞춤계획으로 함께 관리합니다.</p>
-    ${!st.assessor ? `<div class="warnbox">처음 사용하시나요? <a href="#/settings">평가자 정보</a>를 먼저 입력해 주세요.</div>` : ''}
+    <section class="hero">
+      <div class="eyebrow">GHU 바이탈 온케어</div>
+      <h1>온몸. 온 생애.<br><span class="grad">온 학과가 함께.</span></h1>
+      <p class="lead">휴대폰 하나로 지역 주민을 평가하고, 10개 보건계열 학과가 하나의 건강지도와 맞춤계획으로 함께 관리합니다.</p>
+    </section>
+    ${!st.assessor ? `<a class="card row" href="#/settings" style="color:inherit">${domIcon('intake')}<div style="flex:1"><b>평가자 정보 입력</b><div class="muted">처음이라면 이름과 학과를 먼저 등록하세요</div></div>${CHEV}</a>` : ''}
     <div class="card">
-      ${s ? `<div class="row" style="justify-content:space-between"><div><div class="muted">현재 대상자</div><div style="font-size:20px;font-weight:800;color:var(--navy)">${esc(s.code)}${s.name ? ' · ' + esc(s.name) : ''}</div><div class="muted">${AGE_LABEL[ageGroupOf(ageOf(s))]} · ${ageOf(s)}세 · ${SEX_LABEL[s.sex] || ''}</div></div><a class="btn ghost" href="#/subjects">변경</a></div>
-      <a class="btn primary block" href="#/check" style="margin-top:12px">건강확인 시작</a>` : `<h3>대상자를 선택하거나 새로 등록하세요</h3><a class="btn primary block" href="#/subjects" style="margin-top:8px">대상자 선택·등록</a>`}
+      ${s ? `<div class="subject-card"><div class="avatar">${esc(initials)}</div><div style="flex:1"><div class="muted" style="font-size:13px">현재 대상자</div><div style="font-size:22px;font-weight:700;letter-spacing:-.03em">${esc(s.code)}${s.name ? ' · ' + esc(s.name) : ''}</div><div class="muted">${AGE_LABEL[ageGroupOf(ageOf(s))]} · ${ageOf(s)}세 · ${SEX_LABEL[s.sex] || ''}</div></div><a class="btn ghost" href="#/subjects" style="min-height:36px;padding:6px 14px;font-size:15px">변경</a></div>
+      <a class="btn primary block" href="#/check" style="margin-top:16px">건강확인 시작</a>` : `<h3>대상자를 선택하세요</h3><p class="muted">등록된 주민을 고르거나 새로 등록합니다.</p><a class="btn primary block" href="#/subjects" style="margin-top:14px">대상자 선택·등록</a>`}
     </div>
-    <div class="sechead"><h3>진행 흐름</h3></div>
-    <div class="grid g-auto">${TABS.map(([id, n], i) => `<a class="mod" href="#/${id}"><div class="k">${i + 1}단계</div><div class="t">${n}</div><div class="d">${['통합 문진과 학과별 휴대폰 측정', '영역별 통합 프로파일(ICF 기반)', '다학제 문제 목록과 지도교수 확인', '재평가 일정과 변화 추적', '대상자·평가·의뢰 실적 집계'][i]}</div></a>`).join('')}</div>
-    <div class="sechead"><h3>누적 현황</h3><a href="#/report" class="muted">자세히</a></div>
     <div class="grid g3"><div class="kpi"><div class="k">대상자</div><div class="v">${subjects.all().length}<small>명</small></div></div><div class="kpi"><div class="k">평가</div><div class="v">${all.length}<small>건</small></div></div><div class="kpi"><div class="k">케어플랜</div><div class="v">${plans.all().length}<small>건</small></div></div></div>
-    <p class="muted" style="margin-top:16px">건강관리·교육·선별 목적의 도구이며 진단이나 치료를 대신하지 않습니다. 모든 결과는 면허를 가진 지도교수가 확인합니다. 데이터는 이 기기 브라우저에만 저장됩니다.</p>
+    <div class="sechead"><h3>진행 흐름</h3></div>
+    <div class="flow">${TABS.map(([id, n, ic], i) => `<a href="#/${id}"><span class="ico" style="background:${['linear-gradient(180deg,#5ac8fa,#0071e3)','linear-gradient(180deg,#ff6961,#ff3b30)','linear-gradient(180deg,#ffb340,#ff7a00)','linear-gradient(180deg,#66e28a,#34c759)','linear-gradient(180deg,#7d7aff,#5856d6)'][i]}">${ic}</span><div style="flex:1"><div class="tt">${n}</div><div class="dd">${desc[i]}</div></div>${CHEV}</a>`).join('')}</div>
+    <p class="muted" style="margin-top:24px;font-size:13px">건강관리·교육·선별 목적의 도구이며 진단이나 치료를 대신하지 않습니다. 모든 결과는 면허를 가진 지도교수가 확인합니다. 데이터는 이 기기에만 저장됩니다.</p>
   </div>`;
 }
 
@@ -135,12 +140,12 @@ function check() {
   const mods = MODULES.filter(m => m.ages.includes(ctx.group));
   const card = m => {
     const r = latest[m.id];
-    return `<a class="mod ${rec.has(m.id) ? 'rec' : ''}" href="#/run/${m.id}">${r ? `<span class="done">${badge(maxLevel(r.flags))}</span>` : ''}<div class="k">${m.dept.map(d => DEPTS[d].replace('학과', '')).join('·')}</div><div class="t">${esc(m.title)}</div><div class="d">${esc(m.desc)}</div><div class="meta"><span class="tag">${m.sensor}</span><span class="tag">${m.min}분</span>${rec.has(m.id) ? '<span class="tag" style="background:var(--mint);color:#0a6b60">추천</span>' : ''}${r ? `<span class="tag">${fmtDate(r.time)}</span>` : ''}</div></a>`;
+    return `<a class="mod ${rec.has(m.id) ? 'rec' : ''}" href="#/run/${m.id}">${r ? `<span class="done">${badge(maxLevel(r.flags))}</span>` : ''}${domIcon(modDomain(m))}<div><div class="t">${esc(m.title)}</div><div class="d">${esc(m.desc)}</div></div><div class="meta">${rec.has(m.id) ? '<span class="tag blue">추천</span>' : ''}<span class="tag">${m.sensor}</span><span class="tag">${m.min}분</span>${r ? `<span class="tag">${fmtDate(r.time).slice(5)}</span>` : ''}</div></a>`;
   };
   let body = '';
   if (checkMode === 'domain') {
     const groups = [['intake', '통합 문진', mods.filter(m => m.id === 'intake')]].concat(Object.entries(DOMAINS).map(([d, v]) => [d, v.name, mods.filter(m => m.id !== 'intake' && m.domains[0] === d)]));
-    body = groups.filter(g => g[2].length).map(([d, n, list]) => `<div class="sechead"><h3>${n}</h3></div><div class="grid g-auto">${list.map(card).join('')}</div>`).join('');
+    body = groups.filter(g => g[2].length).map(([d, n, list]) => `<div class="sechead"><h3>${n}</h3><span class="muted" style="font-size:13px">${d === 'intake' ? '' : DOMAINS[d].icf.split(',')[0]}</span></div><div class="grid g-auto">${list.map(card).join('')}</div>`).join('');
   } else if (checkMode === 'dept') {
     body = Object.entries(DEPTS).map(([d, n]) => { const list = mods.filter(m => m.dept[0] === d); return list.length ? `<div class="sechead"><h3>${n}</h3></div><div class="grid g-auto">${list.map(card).join('')}</div>` : ''; }).join('');
   } else {
@@ -149,7 +154,7 @@ function check() {
   }
   const doneN = mods.filter(m => latest[m.id]).length;
   view.innerHTML = `<div class="wrap"><div class="eyebrow">1단계 · 건강확인</div><h1>${esc(s.code)} 님 평가</h1>
-    <p class="lead">${AGE_LABEL[ctx.group]} 대상 ${mods.length}개 항목 중 ${doneN}개 완료. 초록 테두리는 통합 문진에서 추천된 항목입니다.</p>
+    <p class="lead">${AGE_LABEL[ctx.group]} 대상 ${mods.length}개 항목 중 ${doneN}개 완료. 파란 테두리는 통합 문진에서 추천된 항목입니다.</p>
     ${!latest.intake ? `<a class="btn teal block" href="#/run/intake" style="margin-bottom:12px">통합 문진부터 시작</a>` : ''}
     <div class="seg"><button data-m="domain" class="${checkMode === 'domain' ? 'on' : ''}">영역별</button><button data-m="dept" class="${checkMode === 'dept' ? 'on' : ''}">학과별</button><button data-m="rec" class="${checkMode === 'rec' ? 'on' : ''}">추천 ${rec.size}</button></div>
     ${body}
@@ -164,8 +169,8 @@ async function runModule(id) {
   const m = MOD[id];
   if (!m) { location.hash = '#/check'; return; }
   const ctx = ctxOf(s);
-  view.innerHTML = `<div class="wrap"><a href="#/check" class="muted" style="text-decoration:none">← 건강확인</a>
-    <div class="eyebrow" style="margin-top:8px">${m.dept.map(d => DEPTS[d]).join(' · ')}</div><h1>${esc(m.title)}</h1>
+  view.innerHTML = `<div class="wrap"><a href="#/check" style="font-size:17px;display:inline-block;margin-top:8px">‹ 건강확인</a>
+    <div class="row" style="margin-top:14px;gap:12px">${domIcon(modDomain(m), 'lg')}<div><div class="eyebrow" style="margin:0">${m.dept.map(d => DEPTS[d]).join(' · ')}</div><h1 style="font-size:28px">${esc(m.title)}</h1></div></div>
     <p class="lead">${esc(s.code)} · ${AGE_LABEL[ctx.group]} ${ctx.age}세 · ${SEX_LABEL[s.sex]}</p>
     ${!m.ages.includes(ctx.group) ? '<div class="warnbox">이 연령대에 권장되지 않는 항목입니다.</div>' : ''}
     <div id="mod"></div></div>`;
@@ -198,7 +203,7 @@ async function resultView(rid) {
   view.innerHTML = `<div class="wrap"><div class="eyebrow">${esc(m.title)} 결과</div><h1>${esc(r.summary || '')}</h1>
     <p class="lead">${esc(s.code)} · ${fmtDate(r.time, true)} · 평가자 ${esc(r.assessor || '-')}</p>
     ${r.alert ? `<div class="riskbox">${esc(r.alert)}</div>` : ''}
-    <div class="card"><h3>판정</h3><ul class="flags">${(r.flags || []).map(f => `<li>${badge(f.level)}<span>${esc(f.text)}${f.domain ? ` <span class="muted">· ${DOMAINS[f.domain]?.name}</span>` : ''}</span></li>`).join('') || '<li class="muted">판정 없음</li>'}</ul></div>
+    <div class="card"><h3>판정</h3><div style="height:6px"></div><ul class="flags">${(r.flags || []).map(f => `<li>${badge(f.level)}<span>${esc(f.text)}${f.domain ? ` <span class="muted">· ${DOMAINS[f.domain]?.name}</span>` : ''}</span></li>`).join('') || '<li class="muted">판정 없음</li>'}</ul></div>
     ${metrics.length ? `<div class="card"><h3>측정값</h3><div class="scroll"><table class="t">${metrics.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="n">${esc(v)}</td></tr>`).join('')}</table></div></div>` : ''}
     <div id="ph"></div>
     ${rec.length ? `<div class="sechead"><h3>다음 추천 평가</h3></div><div class="grid g2">${rec.map(x => `<a class="mod" href="#/run/${x}" style="min-height:auto"><div class="t">${esc(MOD[x].title)}</div><div class="d">${esc(MOD[x].desc)}</div></a>`).join('')}</div>` : ''}
@@ -226,21 +231,56 @@ function mapView() {
     const rr = lv === 'risk' ? 1 : lv === 'warn' ? 0.66 : lv === 'ok' ? 0.33 : lv === 'note' ? 0.2 : 0;
     return { d, a, rr, lv };
   });
-  const color = { risk: '#E8664A', warn: '#D98A1C', ok: '#0E9F8E', note: '#8a94a6', none: '#c7c7cc' };
+  const color = { risk: '#ff3b30', warn: '#ff9500', ok: '#34c759', note: '#8e8e93', none: '#c7c7cc' };
   const poly = radar.map(p => `${150 + Math.cos(p.a) * R * Math.max(p.rr, 0.06)},${150 + Math.sin(p.a) * R * Math.max(p.rr, 0.06)}`).join(' ');
   const svg = `<svg viewBox="0 0 300 300" style="width:100%;max-width:340px;display:block;margin:0 auto" role="img" aria-label="영역별 위험 수준 레이더">
-    ${[0.33, 0.66, 1].map(k => `<circle cx="150" cy="150" r="${R * k}" fill="none" stroke="#e5e5ea"/>`).join('')}
-    ${radar.map(p => `<line x1="150" y1="150" x2="${150 + Math.cos(p.a) * R}" y2="${150 + Math.sin(p.a) * R}" stroke="#eee"/>`).join('')}
-    <polygon points="${poly}" fill="rgba(232,102,74,.12)" stroke="#E8664A" stroke-width="1.5"/>
-    ${radar.map(p => `<circle cx="${150 + Math.cos(p.a) * R * Math.max(p.rr, 0.06)}" cy="${150 + Math.sin(p.a) * R * Math.max(p.rr, 0.06)}" r="4.5" fill="${color[p.lv]}"/><text x="${150 + Math.cos(p.a) * (R + 16)}" y="${150 + Math.sin(p.a) * (R + 16)}" font-size="9.5" font-weight="700" fill="#3a3a3c" text-anchor="middle" dominant-baseline="middle">${esc(DOMAINS[p.d].name.split('(')[0].split('·')[0])}</text>`).join('')}
-    <circle cx="150" cy="150" r="3" fill="#0B1F3A"/>
+    ${[0.33, 0.66, 1].map(k => `<circle cx="150" cy="150" r="${R * k}" fill="none" stroke="currentColor" stroke-opacity=".12"/>`).join('')}
+    ${radar.map(p => `<line x1="150" y1="150" x2="${150 + Math.cos(p.a) * R}" y2="${150 + Math.sin(p.a) * R}" stroke="currentColor" stroke-opacity=".08"/>`).join('')}
+    <polygon points="${poly}" fill="rgba(255,59,48,.10)" stroke="#ff3b30" stroke-width="1.5" stroke-linejoin="round"/>
+    ${radar.map(p => `<circle cx="${150 + Math.cos(p.a) * R * Math.max(p.rr, 0.06)}" cy="${150 + Math.sin(p.a) * R * Math.max(p.rr, 0.06)}" r="4.5" fill="${color[p.lv]}"/><text x="${150 + Math.cos(p.a) * (R + 16)}" y="${150 + Math.sin(p.a) * (R + 16)}" font-size="10" font-weight="600" fill="currentColor" fill-opacity=".7" text-anchor="middle" dominant-baseline="middle">${esc(DOMAINS[p.d].name.split('(')[0].split('·')[0])}</text>`).join('')}
+    <circle cx="150" cy="150" r="3" fill="currentColor"/>
   </svg>`;
   view.innerHTML = `<div class="wrap"><div class="eyebrow">2단계 · 건강지도</div><h1>${esc(s.code)} 님의 건강지도</h1>
     <p class="lead">영역별로 가장 최근 평가의 가장 높은 위험 수준을 보여 줍니다. 바깥쪽일수록 관리가 필요합니다.</p>
     <div class="card">${svg}
-      <div class="grid g3" style="margin-top:10px"><div class="kpi"><div class="k">위험·의뢰 검토</div><div class="v" style="color:var(--risk)">${cnt.risk}</div></div><div class="kpi"><div class="k">주의</div><div class="v" style="color:var(--warn)">${cnt.warn}</div></div><div class="kpi"><div class="k">미평가</div><div class="v" style="color:var(--sub)">${cnt.none}</div></div></div></div>
-    <div class="grid g2">${order.map(d => { const o = ds[d]; return `<div class="dom ${LEVELS[o.level].cls}"><div class="row" style="justify-content:space-between"><span class="n">${DOMAINS[d].name}</span>${badge(o.level)}</div><div class="s">${o.flags.length ? o.flags.filter(f => f.level !== 'ok' || o.level === 'ok').slice(0, 3).map(f => esc(f.text)).join('<br>') : '아직 평가하지 않았습니다'}</div><div class="s" style="opacity:.7">ICF ${DOMAINS[d].icf}</div></div>`; }).join('')}</div>
+      <div class="grid g3" style="margin-top:10px"><div class="kpi"><div class="k">위험</div><div class="v" style="color:var(--risk)">${cnt.risk}</div></div><div class="kpi"><div class="k">주의</div><div class="v" style="color:var(--warn)">${cnt.warn}</div></div><div class="kpi"><div class="k">미평가</div><div class="v" style="color:var(--label2)">${cnt.none}</div></div></div></div>
+    ${(() => { const c = composites(s); return c.length ? `<div class="sechead"><h3>학과 통합 지표</h3></div><div class="card">${c.map(x => `<div class="list"><div class="it">${domIcon(x.domain, 'sm')}<div class="grow"><div class="ttl">${x.name} <span style="font-weight:700">${esc(x.value)}</span></div><div class="sub">${esc(x.text)}</div><div class="sub" style="font-size:12px;opacity:.7">${esc(x.src)}</div></div>${badge(x.level)}</div></div>`).join('')}</div>` : ''; })()}
+    <div class="sechead"><h3>영역별 상태</h3></div>
+    <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr))">${order.map(d => { const o = ds[d]; return `<div class="dom"><div class="hd">${domIcon(d, 'sm')}<span class="n">${DOMAINS[d].name}</span>${badge(o.level)}</div><div class="s">${o.flags.length ? o.flags.filter(f => f.level !== 'ok' || o.level === 'ok').slice(0, 3).map(f => esc(f.text)).join('<br>') : '아직 평가하지 않았습니다'}</div><div class="icf">ICF ${DOMAINS[d].icf}</div></div>`; }).join('')}</div>
     <a class="btn primary block" href="#/plan" style="margin-top:14px">맞춤계획 만들기</a></div>`;
+}
+
+
+function composites(s) {
+  const L = latestByModule(s.id), M = id => L[id]?.metrics || null, out = [];
+  const b = M('balance'), g = M('gait'), st = L.sts && L.sts.metrics.mode === '5x' ? L.sts.metrics : null;
+  let bal = null, gs = null, cs = null;
+  if (b && b.feetEOHold != null && b.semiHold != null && b.tandemHold != null) bal = (b.feetEOHold >= 10 ? 1 : 0) + (b.feetEOHold >= 10 && b.semiHold >= 10 ? 1 : 0) + (b.feetEOHold >= 10 && b.semiHold >= 10 ? (b.tandemHold >= 10 ? 2 : b.tandemHold >= 3 ? 1 : 0) : 0);
+  if (g && g.speed) { const t = 4 / g.speed; gs = t <= 4.82 ? 4 : t <= 6.2 ? 3 : t <= 8.7 ? 2 : 1; }
+  if (st) { const t = st.time; cs = t == null ? 0 : t <= 11.19 ? 4 : t <= 13.69 ? 3 : t <= 16.69 ? 2 : t <= 60 ? 1 : 0; }
+  const parts = [bal, gs, cs];
+  const sppb = parts.every(x => x != null) ? bal + gs + cs : null;
+  if (parts.some(x => x != null)) out.push({ name: 'SPPB 신체수행', domain: 'mobility', value: sppb != null ? `${sppb}/12점` : `부분 ${parts.map((x, i) => x != null ? ['균형', '보행', '의자'][i] + ' ' + x : null).filter(Boolean).join(' · ')}`, level: sppb == null ? 'note' : sppb <= 6 ? 'risk' : sppb <= 9 ? 'warn' : 'ok', text: sppb == null ? '균형 3자세·보행속도·5회 일어서기를 모두 하면 총점이 계산됩니다' : sppb <= 9 ? '9점 이하: 신체수행 저하(AWGS 2019)' : '정상 범위', src: '균형 · 보행속도 · 의자 일어서기' });
+  if (['adult', 'older'].includes(ageGroupOf(ageOf(s)))) {
+    const grip = M('grip')?.max, calf = M('anthro')?.calf, sf = M('sarcf')?.score;
+    const lowGrip = grip != null ? grip < (s.sex === 'M' ? 28 : 18) : null;
+    const lowPerf = (st && st.time != null && st.time >= 12) || (g && g.speed < 1.0) || (sppb != null && sppb <= 9) || (st && st.time == null) ? true : (st || g || sppb != null) ? false : null;
+    const caseF = (calf != null && calf < (s.sex === 'M' ? 34 : 33)) || (sf != null && sf >= 4);
+    if (grip != null || lowPerf != null || calf != null || sf != null) {
+      const possible = lowGrip || lowPerf;
+      out.push({ name: '근감소증 선별', domain: 'strength', value: possible ? '근감소증 가능' : (lowGrip === false && lowPerf === false ? '해당 없음' : '평가 필요'), level: possible ? (lowGrip && lowPerf ? 'risk' : 'warn') : (lowGrip === false && lowPerf === false ? 'ok' : 'note'), text: `선별 ${caseF ? '양성' : calf != null || sf != null ? '음성' : '미시행'} · 근력 ${lowGrip == null ? '미측정' : lowGrip ? '저하' : '정상'} · 신체수행 ${lowPerf == null ? '미측정' : lowPerf ? '저하' : '정상'}${possible ? ' → 근육량 측정(BIA·DXA) 의뢰 검토' : ''}`, src: '악력 · 종아리둘레·SARC-F · 일어서기·보행' });
+    }
+    const f = M('fall'), t = M('tug'), risk = [];
+    if (f?.falls >= 1) risk.push(`낙상 ${f.falls}회`);
+    if (f?.fear) risk.push('낙상 두려움');
+    if (t?.time != null && t.time >= 12) risk.push(`TUG ${t.time}초`);
+    if (b?.tandemHold != null && b.tandemHold < 10) risk.push('탠덤 10초 미만');
+    if (b?.oneLegBest != null && b.oneLegBest < 5) risk.push('한발서기 5초 미만');
+    if (M('meds')?.n >= 5) risk.push('다약제');
+    if (M('vision')?.best > 0.3) risk.push('시력 저하');
+    if (f || t || b) out.push({ name: '낙상 위험 종합', domain: 'safety', value: `위험 요인 ${risk.length}개`, level: risk.length >= 3 ? 'risk' : risk.length ? 'warn' : 'ok', text: risk.join(' · ') || '확인된 위험 요인 없음', src: '낙상 이력 · TUG · 균형 · 복용약 · 시력' });
+  }
+  return out;
 }
 
 /* ---------- plan ---------- */
@@ -270,7 +310,7 @@ function planView() {
     ${p.items.length ? '' : '<div class="infobox">주의·위험 영역이 없어 문제 목록이 비어 있습니다. 건강 유지 교육 위주로 관리합니다.</div>'}
     <div id="items">${p.items.map((it, i) => `
       <div class="card" data-i="${i}">
-        <div class="row" style="justify-content:space-between"><h3 style="margin:0">${i + 1}. ${DOMAINS[it.domain].name}</h3>${badge(it.level)}</div>
+        <div class="row" style="gap:12px">${domIcon(it.domain)}<h3 style="margin:0;flex:1">${DOMAINS[it.domain].name}</h3>${badge(it.level)}</div>
         <p class="muted" style="margin:6px 0 10px">${esc(it.problem)}</p>
         <label class="field"><span>담당 학과</span><select class="input" data-f="dept" ${locked ? 'disabled' : ''}>${Object.entries(DEPTS).map(([k, n]) => `<option value="${k}" ${k === it.dept ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
         <label class="field"><span>목표</span><textarea class="input" data-f="goal" ${locked ? 'disabled' : ''}>${esc(it.goal)}</textarea></label>
@@ -343,10 +383,10 @@ function trackView() {
     view.innerHTML = `<div class="wrap"><div class="eyebrow">4단계 · 지속관리</div><h1>${esc(s.code)} 님 변화 추적</h1>
       <p class="lead">같은 항목을 다시 평가하면 변화가 자동으로 그려집니다.</p>
       <div class="sechead"><h3>핵심 지표</h3></div>
-      ${trend.length ? `<div class="grid g2">${trend.map((t, i) => `<div class="card" style="margin:0"><div class="row" style="justify-content:space-between"><span class="muted" style="font-weight:700">${esc(t.m.key.label)}</span>${t.arrow}</div><div style="font-size:24px;font-weight:800;color:var(--navy)">${t.last ?? '-'} <small class="muted">${esc(t.m.key.unit)}</small></div><canvas class="spark" data-sp="${i}"></canvas><div class="muted">${t.n}회 측정</div></div>`).join('')}</div>` : '<div class="card"><p class="muted">아직 기록이 없습니다.</p></div>'}
+      ${trend.length ? `<div class="grid g2">${trend.map((t, i) => `<div class="card" style="margin:0;padding:16px"><div class="row" style="gap:8px">${domIcon(modDomain(t.m), 'sm')}<span style="font-weight:600;font-size:15px;flex:1">${esc(t.m.key.label)}</span></div><div style="font-size:30px;font-weight:700;letter-spacing:-.035em;margin-top:8px">${t.last ?? '-'} <small class="muted">${esc(t.m.key.unit)}</small></div>${t.arrow}<canvas class="spark" data-sp="${i}"></canvas><div class="muted">${t.n}회 측정</div></div>`).join('')}</div>` : '<div class="card"><p class="muted">아직 기록이 없습니다.</p></div>'}
       <div class="sechead"><h3>전체 재평가 일정</h3></div><div class="card list">${dueHtml || '<p class="muted">예정된 재평가가 없습니다.</p>'}</div>
       <div class="sechead"><h3>평가 기록</h3></div>
-      <div class="card list">${rs.map(r => `<a class="it" href="#/result/${r.id}" style="text-decoration:none;color:inherit"><div class="grow"><div class="ttl">${esc(MOD[r.moduleId]?.title || r.moduleId)}</div><div class="sub">${fmtDate(r.time, true)} · ${esc(r.summary || '')}</div></div>${badge(maxLevel(r.flags))}</a>`).join('') || '<p class="muted">기록이 없습니다.</p>'}</div></div>`;
+      <div class="card list">${rs.map(r => `<a class="it" href="#/result/${r.id}">${MOD[r.moduleId] ? domIcon(modDomain(MOD[r.moduleId]), 'sm') : ''}<div class="grow"><div class="ttl">${esc(MOD[r.moduleId]?.title || r.moduleId)}</div><div class="sub">${fmtDate(r.time, true)} · ${esc(r.summary || '')}</div></div>${badge(maxLevel(r.flags))}${CHEV}</a>`).join('') || '<p class="muted">기록이 없습니다.</p>'}</div></div>`;
     trend.forEach((t, i) => { const c = $(`[data-sp="${i}"]`); if (c) sparkline(c, t.vals); });
   }
   $$('[data-go]').forEach(b => b.onclick = () => { current.set(b.dataset.go); updateTop(); location.hash = '#/map'; });
@@ -382,7 +422,9 @@ function reportData() {
   const referrals = items.filter(i => i.referral).length;
   const followed = items.filter(it => results.all().some(r => r.subjectId === it.subjectId && r.time > it.createdAt && (r.flags || []).some(f => f.domain === it.domain))).length;
   const sensorN = rs.filter(r => MOD[r.moduleId]?.kind === 'sensor').length;
-  return { rs, subs, ps, byAge, byDept, byMod, dom, items, referrals, followed, sensorN, depts: Object.values(byDept).filter(Boolean).length };
+  const comp = { sppbLow: 0, sppbN: 0, sarco: 0, sarcoN: 0, fallHigh: 0, fallN: 0 };
+  subs.forEach(s => composites(s).forEach(c => { if (c.name.startsWith('SPPB') && c.level !== 'note') { comp.sppbN++; if (c.level !== 'ok') comp.sppbLow++; } if (c.name.startsWith('근감소') && c.level !== 'note') { comp.sarcoN++; if (c.level !== 'ok') comp.sarco++; } if (c.name.startsWith('낙상')) { comp.fallN++; if (c.level === 'risk') comp.fallHigh++; } }));
+  return { comp, rs, subs, ps, byAge, byDept, byMod, dom, items, referrals, followed, sensorN, depts: Object.values(byDept).filter(Boolean).length };
 }
 
 function reportView() {
@@ -393,6 +435,7 @@ function reportView() {
     <div class="grid g3"><div class="kpi"><div class="k">참여 주민</div><div class="v">${d.subs.length}<small>명</small></div></div><div class="kpi"><div class="k">평가</div><div class="v">${d.rs.length}<small>건</small></div></div><div class="kpi"><div class="k">휴대폰 측정</div><div class="v">${d.sensorN}<small>건</small></div></div>
     <div class="kpi"><div class="k">참여 학과</div><div class="v">${d.depts}<small>개</small></div></div><div class="kpi"><div class="k">케어플랜(확정)</div><div class="v">${d.ps.length}<small>(${d.ps.filter(p => p.confirmed).length})</small></div></div><div class="kpi"><div class="k">외부 의뢰</div><div class="v">${d.referrals}<small>건</small></div></div></div>
     <div class="kpi" style="margin-top:10px"><div class="k">계획 후 재평가 완료율</div><div class="v">${d.items.length ? Math.round(d.followed / d.items.length * 100) : 0}<small>% (${d.followed}/${d.items.length})</small></div></div>
+    <div class="sechead"><h3>학과 통합 지표</h3></div><div class="card"><div class="grid g3"><div class="kpi"><div class="k">SPPB 9점 이하</div><div class="v">${d.comp.sppbLow}<small>/${d.comp.sppbN}명</small></div></div><div class="kpi"><div class="k">근감소증 가능</div><div class="v">${d.comp.sarco}<small>/${d.comp.sarcoN}명</small></div></div><div class="kpi"><div class="k">낙상 고위험</div><div class="v">${d.comp.fallHigh}<small>/${d.comp.fallN}명</small></div></div></div></div>
     <div class="sechead"><h3>연령대별 참여</h3></div><div class="card"><div class="grid g2">${AGES.map(a => `<div class="kpi"><div class="k">${AGE_LABEL[a]}</div><div class="v">${d.byAge[a]}<small>명</small></div></div>`).join('')}</div></div>
     <div class="sechead"><h3>학과별 평가 건수</h3></div><div class="card">${Object.entries(d.byDept).map(([k, v]) => `<div style="margin:6px 0"><div class="row" style="justify-content:space-between;font-size:13px"><b>${DEPTS[k]}</b><span class="muted">${v}건</span></div><div class="bar" style="margin:4px 0"><i style="width:${v / maxDept * 100}%"></i></div></div>`).join('')}</div>
     <div class="sechead"><h3>영역별 위험 비율</h3></div><div class="card scroll"><table class="t"><tr><th>영역</th><th>평가 인원</th><th>주의</th><th>위험</th></tr>${Object.entries(d.dom).map(([k, v]) => `<tr><td>${DOMAINS[k].name}</td><td class="n">${v.n}</td><td class="n">${Math.round(v.warn / v.n * 100)}%</td><td class="n">${Math.round(v.risk / v.n * 100)}%</td></tr>`).join('') || '<tr><td colspan="4" class="muted">기록 없음</td></tr>'}</table></div>
@@ -496,6 +539,9 @@ function route() {
 }
 
 shell();
+window.addEventListener('scroll', () => document.querySelector('.top').classList.toggle('scrolled', scrollY > 4), { passive: true });
 $('#subChip').onclick = () => location.hash = '#/subjects';
 window.addEventListener('hashchange', route);
 route();
+
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

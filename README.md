@@ -24,8 +24,8 @@ GitHub 저장소 Settings > Pages > Source를 `main` / `root`로 지정하면 `h
 - `index.html`, `css/app.css` 화면 틀
 - `js/app.js` 라우터와 5단계 화면, 대상자 관리, 성과 양식 자동 작성
 - `js/catalog.js` 학과, 영역(ICF), 평가 모듈 목록, 맞춤계획 템플릿
-- `js/forms.js` 문진·입력형 19개 도구와 판정 규칙
-- `js/mods/*.js` 휴대폰 측정 16개 모듈 (동작 센서, 카메라, 화면, 터치, 이어폰)
+- `js/forms.js` 문진·입력형 20개 도구와 판정 규칙
+- `js/mods/*.js` 휴대폰 측정·기록 19개 모듈 (동작 센서, 카메라, 화면, 터치, 이어폰)
 - `js/dsp.js` 신호처리 (FFT, POS rPPG, HRV, 흔들림 지표)
 - `js/store.js` 기기 내 저장 (localStorage, 사진은 IndexedDB)
 

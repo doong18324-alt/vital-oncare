@@ -11,7 +11,7 @@ export function calibrate(root, done) {
   let w = c.pxPerMm ? Math.round(c.pxPerMm * CARD_MM) : 320;
   root.innerHTML = `
   <div class="card"><h3>화면 크기 보정</h3><p class="muted">신용카드나 학생증(가로 85.6mm)을 화면에 대고, 아래 사각형의 가로 길이가 카드와 똑같아지도록 슬라이더를 움직입니다. 기기마다 한 번만 하면 됩니다.</p>
-  <div style="margin:16px 0;overflow:hidden"><div id="card" style="height:${Math.round(w * 0.63)}px;width:${w}px;border-radius:10px;background:linear-gradient(135deg,#0B1F3A,#0E9F8E)"></div></div>
+  <div style="margin:16px 0;overflow:hidden"><div id="card" style="height:${Math.round(w * 0.63)}px;width:${w}px;border-radius:10px;background:linear-gradient(135deg,#0071e3,#30b0c7)"></div></div>
   <input type="range" id="sl" min="150" max="700" value="${w}" style="width:100%">
   <button class="btn primary block" id="ok" style="margin-top:12px">보정 완료</button></div>`;
   const card = root.querySelector('#card');

@@ -14,7 +14,7 @@ export function run(root, ctx) {
       <canvas class="draw" id="cv"></canvas>
       <div class="row" style="margin-top:10px"><button class="btn ghost" id="clr">지우기</button><button class="btn primary" id="n">다 그렸어요</button></div></div>`;
     if (step === 3) root.innerHTML = `
-      <div class="card"><h3>3단계 · 시계 채점(검사자)</h3><img src="${clock}" alt="대상자가 그린 시계" style="width:100%;max-width:320px;display:block;margin:0 auto;border:1px solid var(--line);border-radius:12px">
+      <div class="card"><h3>3단계 · 시계 채점(검사자)</h3><img src="${clock}" alt="대상자가 그린 시계" style="width:100%;max-width:320px;display:block;margin:0 auto;border:1px solid var(--sep);border-radius:12px">
       <p class="muted" style="margin-top:10px">정상 시계(2점): 1~12 숫자가 모두 순서대로 제자리에 있고, 바늘이 11과 2를 가리킵니다. 바늘 길이는 채점하지 않습니다. 하나라도 틀리면 0점입니다.</p>
       <div class="opts" style="margin-top:8px"><button class="opt" data-c="2">정상 (2점)</button><button class="opt" data-c="0">비정상 또는 거부 (0점)</button></div></div>
       <div class="card"><h3>4단계 · 단어 회상</h3><p class="muted">"아까 말씀드린 세 단어를 말해 보세요." 힌트 없이 기억한 단어를 누릅니다.</p>

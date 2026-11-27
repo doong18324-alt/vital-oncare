@@ -72,7 +72,7 @@ export async function run(root, ctx) {
       oc.clearRect(0, 0, W, H);
       oc.strokeStyle = '#ff3b30'; oc.lineWidth = 4;
       [L1, L2].forEach(p => { oc.beginPath(); oc.moveTo(W * p, 0); oc.lineTo(W * p, H); oc.stroke(); });
-      if (hx != null) { oc.fillStyle = '#2fd3be'; oc.beginPath(); oc.arc(hx * W, H * 0.5, 10, 0, Math.PI * 2); oc.fill(); }
+      if (hx != null) { oc.fillStyle = '#30d158'; oc.beginPath(); oc.arc(hx * W, H * 0.5, 10, 0, Math.PI * 2); oc.fill(); }
     };
     root.querySelector('#cam').onclick = async () => {
       try { ({ stream } = await openCamera('environment')); } catch (e) { st('카메라 권한이 필요합니다'); return; }

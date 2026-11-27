@@ -41,7 +41,7 @@ export function run(root, ctx) {
     <p class="muted" style="text-align:left">조용한 곳에서 이어폰을 양쪽에 끼고, 휴대폰 볼륨을 편안하게 들리는 정도로 맞춥니다. 소음 속에서 들리는 숫자 3개를 순서대로 누릅니다.</p>
     <button class="btn teal block" id="start" style="margin-top:10px">숫자 듣기 시작</button>
     <div id="pad" class="hide"><div class="bigtime" id="disp" style="font-size:40px;margin-top:10px">_ _ _</div><div class="muted" id="prog"></div>
-      <div class="keypad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(d => `<button data-k="${d}">${d}</button>`).join('')}<button data-k="del" style="font-size:16px">지우기</button><button data-k="0">0</button><button data-k="ok" style="font-size:16px;background:var(--navy);color:#fff">확인</button></div></div>
+      <div class="keypad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(d => `<button data-k="${d}">${d}</button>`).join('')}<button data-k="del" style="font-size:16px">지우기</button><button data-k="0">0</button><button data-k="ok" style="font-size:16px;background:var(--label);color:#fff">확인</button></div></div>
   </div>
   <div id="err"></div>
   <button class="btn primary block" id="save">결과 저장</button>`;

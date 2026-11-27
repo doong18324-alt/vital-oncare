@@ -50,7 +50,7 @@ export async function run(root, ctx) {
         if (res) {
           root.querySelector('#hr').innerHTML = (res.sqi >= 0.2 ? Math.round(res.hr) : '--') + '<small>bpm</small>';
           root.querySelector('#q').textContent = res.sqi >= 0.5 ? '좋음' : res.sqi >= 0.3 ? '보통' : '낮음';
-          drawLine(root.querySelector('#wave'), res.filtered.slice(-FS * 6), '#E8664A');
+          drawLine(root.querySelector('#wave'), res.filtered.slice(-FS * 6), '#ff3b30');
         }
       }
       if (el >= DURATION) finish(torchOn);

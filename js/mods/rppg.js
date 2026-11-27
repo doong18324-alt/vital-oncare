@@ -77,8 +77,8 @@ export async function run(root, ctx) {
         if (n > 50) { samples.push({ t: mt, r: r / n, g: g / n, b: b / n }); lumS += lum / all; lumN++; }
         const L = all ? lum / all : 0;
         st(L < 60 ? '조명이 어둡습니다' : L > 215 ? '너무 밝습니다' : '측정 중 · 움직이지 마세요');
-        oc.lineWidth = 3; oc.strokeStyle = '#2fd3be'; oc.strokeRect(box.x, box.y, box.w, box.h);
-        oc.fillStyle = 'rgba(47,211,190,.2)'; rois.forEach(q => oc.fillRect(q.x, q.y, q.w, q.h));
+        oc.lineWidth = 3; oc.strokeStyle = '#30d158'; oc.strokeRect(box.x, box.y, box.w, box.h);
+        oc.fillStyle = 'rgba(48,209,88,.22)'; rois.forEach(q => oc.fillRect(q.x, q.y, q.w, q.h));
       } else st('얼굴을 찾고 있습니다');
       root.querySelector('#pg').style.width = Math.min(100, el / DURATION * 100) + '%';
       root.querySelector('#left').innerHTML = Math.max(0, Math.ceil(DURATION - el)) + '<small>초</small>';

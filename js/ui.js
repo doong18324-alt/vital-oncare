@@ -58,7 +58,7 @@ export function maxLevel(flags) {
   return best;
 }
 
-export function sparkline(canvas, values, color = '#0E9F8E') {
+export function sparkline(canvas, values, color = '#0071e3') {
   const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth || 300, h = canvas.clientHeight || 44;
   canvas.width = w * dpr; canvas.height = h * dpr;
   const c = canvas.getContext('2d');
@@ -81,7 +81,7 @@ export function sparkline(canvas, values, color = '#0E9F8E') {
   });
 }
 
-export function drawLine(canvas, sig, color = '#0E9F8E') {
+export function drawLine(canvas, sig, color = '#0071e3') {
   const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth || 300, h = canvas.clientHeight || 70;
   canvas.width = w * dpr; canvas.height = h * dpr;
   const c = canvas.getContext('2d');
